@@ -689,6 +689,16 @@ public partial class MainForm : Form
 
     private void mnuExit_Click(object? sender, EventArgs e) => Close();
 
+    /// <summary>GitHub Releases 에서 최신 버전을 확인하고, 있으면 내려받아 설치한다 (설치를 시작하면 프로그램을 끝낸다).</summary>
+    private void mnuUpdate_Click(object? sender, EventArgs e) =>
+        // 메뉴 클릭 처리를 먼저 끝낸 뒤 창을 띄운다. 클릭 처리 안에서 모달 창을 띄우면
+        // 접근성 도구(UI Automation)로 메뉴를 실행했을 때 그 호출이 창이 닫힐 때까지 묶여 시간 초과된다.
+        BeginInvoke(() =>
+        {
+            using var dlg = new UpdateForm();
+            if (dlg.ShowDialog(this) == DialogResult.OK && dlg.UpdateStarted) Close();
+        });
+
     // ───────────── Run at startup (HKCU\...\Run) ─────────────
 
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";

@@ -22,6 +22,7 @@ partial class MainForm
         mnuOpen = new ToolStripMenuItem();
         mnuSep1 = new ToolStripSeparator();
         mnuRunAtStartup = new ToolStripMenuItem();
+        mnuUpdate = new ToolStripMenuItem();
         mnuSep2 = new ToolStripSeparator();
         mnuExit = new ToolStripMenuItem();
         openFileDialog = new OpenFileDialog();
@@ -88,7 +89,7 @@ partial class MainForm
         //
         // mnuFile
         //
-        mnuFile.DropDownItems.AddRange(new ToolStripItem[] { mnuOpen, mnuSep1, mnuRunAtStartup, mnuSep2, mnuExit });
+        mnuFile.DropDownItems.AddRange(new ToolStripItem[] { mnuOpen, mnuSep1, mnuRunAtStartup, mnuUpdate, mnuSep2, mnuExit });
         mnuFile.Name = "mnuFile";
         mnuFile.DropDownOpening += mnuFile_DropDownOpening;
         //
@@ -97,6 +98,12 @@ partial class MainForm
         mnuRunAtStartup.Name = "mnuRunAtStartup";
         mnuRunAtStartup.Text = "Run at startup";
         mnuRunAtStartup.Click += mnuRunAtStartup_Click;
+        //
+        // mnuUpdate  (GitHub Releases 에서 최신 버전을 받아 설치)
+        //
+        mnuUpdate.Name = "mnuUpdate";
+        mnuUpdate.Text = "최신 버전 업데이트(&U)...";
+        mnuUpdate.Click += mnuUpdate_Click;
         //
         // mnuSep2
         //
@@ -479,6 +486,7 @@ partial class MainForm
     private ToolStripMenuItem mnuOpen;
     private ToolStripSeparator mnuSep1;
     private ToolStripMenuItem mnuRunAtStartup;
+    private ToolStripMenuItem mnuUpdate;
     private ToolStripSeparator mnuSep2;
     private ToolStripMenuItem mnuExit;
     private OpenFileDialog openFileDialog;
