@@ -10,6 +10,8 @@ public partial class MainForm : Form
     public MainForm()
     {
         InitializeComponent();
+        // 제목 표시줄에 버전 표시 (예: "Claude 질문 기록 (history.jsonl) - v1.0.2")
+        Text += $" - v{Updater.FormatVersion(Updater.CurrentVersion)}";
         // 창 아이콘: 실행 파일에 넣은 app.ico (여러 크기 포함)
         using (var s = typeof(MainForm).Assembly.GetManifestResourceStream("ClaudeHistory.app.ico"))
             if (s != null) Icon = new Icon(s);

@@ -112,7 +112,7 @@ public sealed class UpdateForm : Form
 
         if (release.Version <= current)
         {
-            MessageBox.Show(this, $"이미 최신 버전입니다.\n\n현재 버전: {Format(current)}\n최신 릴리스: {release.Tag}",
+            MessageBox.Show(this, $"이미 최신 버전입니다.\n\n현재 버전: {Updater.FormatVersion(current)}\n최신 릴리스: {release.Tag}",
                 Caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
@@ -133,7 +133,7 @@ public sealed class UpdateForm : Form
         var notes = release.Notes.Trim();
         if (notes.Length > 800) notes = notes[..800] + "…";
         var answer = MessageBox.Show(this,
-            $"새 버전이 있습니다.\n\n현재 버전: {Format(current)}\n최신 버전: {release.Tag}\n\n" +
+            $"새 버전이 있습니다.\n\n현재 버전: {Updater.FormatVersion(current)}\n최신 버전: {release.Tag}\n\n" +
             (notes.Length > 0 ? notes + "\n\n" : "") +
             "내려받아 설치할까요? 설치하는 동안 프로그램이 종료됩니다.",
             Caption, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
@@ -194,7 +194,4 @@ public sealed class UpdateForm : Form
         if (answer == DialogResult.Yes)
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(release.PageUrl) { UseShellExecute = true })?.Dispose();
     }
-
-    /// <summary>1.0.1.0 → "1.0.1" (네 번째 자리가 0 이면 생략)</summary>
-    private static string Format(Version v) => v.Revision > 0 ? v.ToString() : v.ToString(3);
 }

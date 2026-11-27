@@ -48,6 +48,9 @@ public static class Updater
     /// <summary>실행 중인 프로그램의 버전 (네 자리)</summary>
     public static Version CurrentVersion => Normalize(Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0));
 
+    /// <summary>화면에 보여줄 버전: 1.0.1.0 → "1.0.1" (네 번째 자리가 0 이면 생략)</summary>
+    public static string FormatVersion(Version v) => v.Revision > 0 ? v.ToString() : v.ToString(3);
+
     /// <summary>msix 패키지로 설치돼 실행 중인지</summary>
     public static bool IsPackaged
     {
