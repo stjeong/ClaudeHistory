@@ -1,0 +1,520 @@
+namespace ClaudeHistory;
+
+partial class MainForm
+{
+    private System.ComponentModel.IContainer components = null;
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && (components != null))
+        {
+            components.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
+    #region Windows Form Designer generated code
+
+    private void InitializeComponent()
+    {
+        menuStrip = new MenuStrip();
+        mnuFile = new ToolStripMenuItem();
+        mnuOpen = new ToolStripMenuItem();
+        mnuSep1 = new ToolStripSeparator();
+        mnuRunAtStartup = new ToolStripMenuItem();
+        mnuSep2 = new ToolStripSeparator();
+        mnuExit = new ToolStripMenuItem();
+        openFileDialog = new OpenFileDialog();
+        mainSplit = new SplitContainer();
+        leftSplit = new SplitContainer();
+        pnlSessionHeader = new Panel();
+        btnOpenSession = new Button();
+        lblSessions = new Label();
+        lstSessions = new ListView();
+        mnuSessions = new ContextMenuStrip();
+        mnuSessionOpenFolder = new ToolStripMenuItem();
+        colSessionProject = new ColumnHeader();
+        colSessionId = new ColumnHeader();
+        pnlRecentHeader = new Panel();
+        btnRecentFolder = new Button();
+        lblRecent = new Label();
+        lstRecent = new ListView();
+        colRecentName = new ColumnHeader();
+        colRecentFolder = new ColumnHeader();
+        tabControl = new TabControl();
+        tabAll = new TabPage();
+        topPanel = new FlowLayoutPanel();
+        lblSearch = new Label();
+        txtSearch = new TextBox();
+        btnRefresh = new Button();
+        btnOpenHistoryFile = new Button();
+        btnCheckAll = new Button();
+        btnUncheckAll = new Button();
+        btnDelete = new Button();
+        btnDeleteCommands = new Button();
+        splitContainer = new SplitContainer();
+        listView = new ListView();
+        colTime = new ColumnHeader();
+        colProject = new ColumnHeader();
+        colDisplay = new ColumnHeader();
+        txtDetail = new TextBox();
+        statusStrip = new StatusStrip();
+        lblStatus = new ToolStripStatusLabel();
+        menuStrip.SuspendLayout();
+        ((System.ComponentModel.ISupportInitialize)mainSplit).BeginInit();
+        mainSplit.Panel1.SuspendLayout();
+        ((System.ComponentModel.ISupportInitialize)leftSplit).BeginInit();
+        leftSplit.Panel1.SuspendLayout();
+        leftSplit.Panel2.SuspendLayout();
+        leftSplit.SuspendLayout();
+        pnlSessionHeader.SuspendLayout();
+        pnlRecentHeader.SuspendLayout();
+        mainSplit.Panel2.SuspendLayout();
+        mainSplit.SuspendLayout();
+        tabControl.SuspendLayout();
+        tabAll.SuspendLayout();
+        topPanel.SuspendLayout();
+        ((System.ComponentModel.ISupportInitialize)splitContainer).BeginInit();
+        splitContainer.Panel1.SuspendLayout();
+        splitContainer.Panel2.SuspendLayout();
+        splitContainer.SuspendLayout();
+        statusStrip.SuspendLayout();
+        SuspendLayout();
+        //
+        // menuStrip
+        //
+        menuStrip.Items.AddRange(new ToolStripItem[] { mnuFile });
+        menuStrip.Name = "menuStrip";
+        //
+        // mnuFile
+        //
+        mnuFile.DropDownItems.AddRange(new ToolStripItem[] { mnuOpen, mnuSep1, mnuRunAtStartup, mnuSep2, mnuExit });
+        mnuFile.Name = "mnuFile";
+        mnuFile.DropDownOpening += mnuFile_DropDownOpening;
+        //
+        // mnuRunAtStartup  (체크 가능: Windows 로그인 시 자동 실행)
+        //
+        mnuRunAtStartup.Name = "mnuRunAtStartup";
+        mnuRunAtStartup.Text = "Run at startup";
+        mnuRunAtStartup.Click += mnuRunAtStartup_Click;
+        //
+        // mnuSep2
+        //
+        mnuSep2.Name = "mnuSep2";
+        mnuFile.Text = "파일(&F)";
+        //
+        // mnuOpen
+        //
+        mnuOpen.Name = "mnuOpen";
+        mnuOpen.ShortcutKeys = Keys.Control | Keys.O;
+        mnuOpen.Text = "열기(&O)...";
+        mnuOpen.Click += mnuOpen_Click;
+        //
+        // mnuSep1
+        //
+        mnuSep1.Name = "mnuSep1";
+        //
+        // mnuExit
+        //
+        mnuExit.Name = "mnuExit";
+        mnuExit.Text = "종료(&X)";
+        mnuExit.Click += mnuExit_Click;
+        //
+        // openFileDialog
+        //
+        openFileDialog.Filter = "텍스트 파일 (*.txt)|*.txt|모든 파일 (*.*)|*.*";
+        openFileDialog.Title = "대화 기록 파일 열기";
+        //
+        // mainSplit  (왼쪽: 열었던 파일 목록 / 오른쪽: 탭 뷰)
+        //
+        mainSplit.Dock = DockStyle.Fill;
+        mainSplit.FixedPanel = FixedPanel.Panel1;
+        mainSplit.Name = "mainSplit";
+        mainSplit.Panel1.Controls.Add(leftSplit);
+        mainSplit.Panel1MinSize = 120;
+        mainSplit.Panel2.Controls.Add(tabControl);
+        mainSplit.Size = new Size(1000, 592);
+        mainSplit.SplitterDistance = 260;
+        //
+        // leftSplit  (위: 열었던 파일 / 아래: 세션 목록, 절반씩)
+        //
+        leftSplit.Dock = DockStyle.Fill;
+        leftSplit.Name = "leftSplit";
+        leftSplit.Orientation = Orientation.Horizontal;
+        leftSplit.Panel1.Controls.Add(lstRecent);
+        leftSplit.Panel1.Controls.Add(pnlRecentHeader);
+        leftSplit.Panel1MinSize = 80;
+        leftSplit.Panel2.Controls.Add(lstSessions);
+        leftSplit.Panel2.Controls.Add(pnlSessionHeader);
+        leftSplit.Panel2MinSize = 80;
+        leftSplit.Size = new Size(260, 592);
+        leftSplit.SplitterDistance = 294;
+        //
+        // pnlSessionHeader  ("세션 목록" 제목 + 세션 열기 버튼)
+        //
+        pnlSessionHeader.Controls.Add(lblSessions);
+        pnlSessionHeader.Controls.Add(btnOpenSession);
+        pnlSessionHeader.Dock = DockStyle.Top;
+        pnlSessionHeader.Name = "pnlSessionHeader";
+        pnlSessionHeader.Padding = new Padding(0, 2, 2, 2);
+        pnlSessionHeader.Size = new Size(260, 30);
+        //
+        // lblSessions
+        //
+        lblSessions.Dock = DockStyle.Fill;
+        lblSessions.Name = "lblSessions";
+        lblSessions.Padding = new Padding(4, 0, 0, 0);
+        lblSessions.Text = "세션 목록";
+        lblSessions.TextAlign = ContentAlignment.MiddleLeft;
+        //
+        // btnOpenSession
+        //
+        btnOpenSession.AutoSize = true;
+        btnOpenSession.Dock = DockStyle.Right;
+        btnOpenSession.Enabled = false;
+        btnOpenSession.Name = "btnOpenSession";
+        btnOpenSession.Text = "세션 열기";
+        btnOpenSession.Click += btnOpenSession_Click;
+        //
+        // lstSessions
+        //
+        lstSessions.Columns.AddRange(new ColumnHeader[] { colSessionProject, colSessionId });
+        lstSessions.ContextMenuStrip = mnuSessions;
+        lstSessions.Dock = DockStyle.Fill;
+        lstSessions.FullRowSelect = true;
+        lstSessions.HeaderStyle = ColumnHeaderStyle.Nonclickable;
+        lstSessions.HideSelection = false;
+        lstSessions.MultiSelect = false;
+        lstSessions.Name = "lstSessions";
+        lstSessions.ShowItemToolTips = true;
+        lstSessions.UseCompatibleStateImageBehavior = false;
+        lstSessions.View = View.Details;
+        lstSessions.Resize += lstSessions_Resize;
+        lstSessions.ColumnWidthChanged += lstSessions_ColumnWidthChanged;
+        lstSessions.SelectedIndexChanged += lstSessions_SelectedIndexChanged;
+        lstSessions.ItemActivate += lstSessions_ItemActivate;
+        //
+        // mnuSessions  (세션 목록 우클릭 메뉴)
+        //
+        mnuSessions.Items.AddRange(new ToolStripItem[] { mnuSessionOpenFolder });
+        mnuSessions.Name = "mnuSessions";
+        mnuSessions.Opening += mnuSessions_Opening;
+        //
+        // mnuSessionOpenFolder
+        //
+        mnuSessionOpenFolder.Name = "mnuSessionOpenFolder";
+        mnuSessionOpenFolder.Text = "디렉터리 열기";
+        mnuSessionOpenFolder.Click += mnuSessionOpenFolder_Click;
+        //
+        // colSessionProject
+        //
+        colSessionProject.Text = "project";
+        colSessionProject.Width = 160;
+        //
+        // colSessionId
+        //
+        colSessionId.Text = "sessionId";
+        colSessionId.Width = 260;
+        //
+        // pnlRecentHeader  ("열었던 파일" 제목 + 디렉터리 버튼)
+        //
+        pnlRecentHeader.Controls.Add(lblRecent);
+        pnlRecentHeader.Controls.Add(btnRecentFolder);
+        pnlRecentHeader.Dock = DockStyle.Top;
+        pnlRecentHeader.Name = "pnlRecentHeader";
+        pnlRecentHeader.Padding = new Padding(0, 2, 2, 2);
+        pnlRecentHeader.Size = new Size(260, 30);
+        //
+        // lblRecent
+        //
+        lblRecent.Dock = DockStyle.Fill;
+        lblRecent.Name = "lblRecent";
+        lblRecent.Padding = new Padding(4, 0, 0, 0);
+        lblRecent.Text = "열었던 파일";
+        lblRecent.TextAlign = ContentAlignment.MiddleLeft;
+        //
+        // btnRecentFolder
+        //
+        btnRecentFolder.AutoSize = true;
+        btnRecentFolder.Dock = DockStyle.Right;
+        btnRecentFolder.Enabled = false;
+        btnRecentFolder.Name = "btnRecentFolder";
+        btnRecentFolder.Text = "디렉터리";
+        btnRecentFolder.Click += btnRecentFolder_Click;
+        //
+        // lstRecent
+        //
+        lstRecent.Columns.AddRange(new ColumnHeader[] { colRecentName, colRecentFolder });
+        lstRecent.Dock = DockStyle.Fill;
+        lstRecent.FullRowSelect = true;
+        lstRecent.HeaderStyle = ColumnHeaderStyle.Nonclickable;
+        lstRecent.HideSelection = false;
+        lstRecent.MultiSelect = false;
+        lstRecent.Name = "lstRecent";
+        lstRecent.ShowItemToolTips = true;
+        lstRecent.UseCompatibleStateImageBehavior = false;
+        lstRecent.View = View.Details;
+        lstRecent.ItemActivate += lstRecent_ItemActivate;
+        lstRecent.KeyDown += lstRecent_KeyDown;
+        lstRecent.SelectedIndexChanged += lstRecent_SelectedIndexChanged;
+        lstRecent.Resize += lstRecent_Resize;
+        //
+        // colRecentName
+        //
+        colRecentName.Text = "파일";
+        colRecentName.Width = 160;
+        //
+        // colRecentFolder
+        //
+        colRecentFolder.Text = "폴더";
+        colRecentFolder.Width = 200;
+        //
+        // tabControl
+        //
+        tabControl.Controls.Add(tabAll);
+        tabControl.Dock = DockStyle.Fill;
+        tabControl.Name = "tabControl";
+        tabControl.SelectedIndex = 0;
+        tabControl.DrawMode = TabDrawMode.OwnerDrawFixed;
+        tabControl.Padding = new Point(18, 4);
+        tabControl.SelectedIndexChanged += tabControl_SelectedIndexChanged;
+        tabControl.DrawItem += tabControl_DrawItem;
+        tabControl.MouseMove += tabControl_MouseMove;
+        tabControl.MouseLeave += tabControl_MouseLeave;
+        tabControl.MouseUp += tabControl_MouseUp;
+        //
+        // tabAll
+        //
+        tabAll.Controls.Add(splitContainer);
+        tabAll.Controls.Add(topPanel);
+        tabAll.Name = "tabAll";
+        tabAll.Padding = new Padding(3);
+        tabAll.Text = "전체 기록";
+        tabAll.UseVisualStyleBackColor = true;
+        //
+        // topPanel
+        //
+        topPanel.AutoSize = true;
+        topPanel.Controls.Add(lblSearch);
+        topPanel.Controls.Add(txtSearch);
+        topPanel.Controls.Add(btnRefresh);
+        topPanel.Controls.Add(btnOpenHistoryFile);
+        topPanel.Controls.Add(btnCheckAll);
+        topPanel.Controls.Add(btnUncheckAll);
+        topPanel.Controls.Add(btnDelete);
+        topPanel.Controls.Add(btnDeleteCommands);
+        topPanel.Dock = DockStyle.Top;
+        topPanel.Padding = new Padding(6);
+        topPanel.Name = "topPanel";
+        //
+        // lblSearch
+        //
+        lblSearch.AutoSize = true;
+        lblSearch.Margin = new Padding(3, 9, 3, 3);
+        lblSearch.Name = "lblSearch";
+        lblSearch.Text = "검색:";
+        //
+        // txtSearch
+        //
+        txtSearch.Margin = new Padding(3, 6, 12, 3);
+        txtSearch.Name = "txtSearch";
+        txtSearch.Size = new Size(260, 23);
+        txtSearch.TextChanged += txtSearch_TextChanged;
+        //
+        // btnRefresh
+        //
+        btnRefresh.AutoSize = true;
+        btnRefresh.Name = "btnRefresh";
+        btnRefresh.Text = "새로고침 (F5)";
+        btnRefresh.Click += btnRefresh_Click;
+        //
+        // btnOpenHistoryFile
+        //
+        btnOpenHistoryFile.AutoSize = true;
+        btnOpenHistoryFile.Margin = new Padding(3, 3, 12, 3);
+        btnOpenHistoryFile.Name = "btnOpenHistoryFile";
+        btnOpenHistoryFile.Text = "파일 보기";
+        btnOpenHistoryFile.Click += btnOpenHistoryFile_Click;
+        //
+        // btnCheckAll
+        //
+        btnCheckAll.AutoSize = true;
+        btnCheckAll.Name = "btnCheckAll";
+        btnCheckAll.Text = "전체 선택";
+        btnCheckAll.Click += btnCheckAll_Click;
+        //
+        // btnUncheckAll
+        //
+        btnUncheckAll.AutoSize = true;
+        btnUncheckAll.Name = "btnUncheckAll";
+        btnUncheckAll.Text = "선택 해제";
+        btnUncheckAll.Click += btnUncheckAll_Click;
+        //
+        // btnDelete
+        //
+        btnDelete.AutoSize = true;
+        btnDelete.Margin = new Padding(12, 3, 3, 3);
+        btnDelete.Name = "btnDelete";
+        btnDelete.Text = "삭제";
+        btnDelete.Click += btnDelete_Click;
+        //
+        // btnDeleteCommands
+        //
+        btnDeleteCommands.AutoSize = true;
+        btnDeleteCommands.Name = "btnDeleteCommands";
+        btnDeleteCommands.Text = "명령어 기록 모두 삭제";
+        btnDeleteCommands.Click += btnDeleteCommands_Click;
+        //
+        // splitContainer
+        //
+        splitContainer.Dock = DockStyle.Fill;
+        splitContainer.Orientation = Orientation.Horizontal;
+        splitContainer.Name = "splitContainer";
+        splitContainer.Panel1.Controls.Add(listView);
+        splitContainer.Panel2.Controls.Add(txtDetail);
+        splitContainer.Size = new Size(1000, 560);
+        splitContainer.SplitterDistance = 400;
+        //
+        // listView
+        //
+        listView.CheckBoxes = true;
+        listView.Columns.AddRange(new ColumnHeader[] { colTime, colProject, colDisplay });
+        listView.Dock = DockStyle.Fill;
+        listView.FullRowSelect = true;
+        listView.GridLines = true;
+        listView.HideSelection = false;
+        listView.Name = "listView";
+        listView.UseCompatibleStateImageBehavior = false;
+        listView.View = View.Details;
+        listView.ItemChecked += listView_ItemChecked;
+        listView.SelectedIndexChanged += listView_SelectedIndexChanged;
+        listView.KeyDown += listView_KeyDown;
+        listView.Resize += listView_Resize;
+        //
+        // colTime
+        //
+        colTime.Text = "시간";
+        colTime.Width = 150;
+        //
+        // colProject
+        //
+        colProject.Text = "프로젝트";
+        colProject.Width = 220;
+        //
+        // colDisplay
+        //
+        colDisplay.Text = "질문";
+        colDisplay.Width = 600;
+        //
+        // txtDetail
+        //
+        txtDetail.Dock = DockStyle.Fill;
+        txtDetail.Multiline = true;
+        txtDetail.Name = "txtDetail";
+        txtDetail.ReadOnly = true;
+        txtDetail.ScrollBars = ScrollBars.Both;
+        txtDetail.WordWrap = true;
+        //
+        // statusStrip
+        //
+        statusStrip.Items.AddRange(new ToolStripItem[] { lblStatus });
+        statusStrip.Name = "statusStrip";
+        //
+        // lblStatus
+        //
+        lblStatus.Name = "lblStatus";
+        lblStatus.Spring = true;
+        lblStatus.TextAlign = ContentAlignment.MiddleLeft;
+        //
+        // MainForm
+        //
+        AutoScaleDimensions = new SizeF(7F, 15F);
+        AutoScaleMode = AutoScaleMode.Font;
+        ClientSize = new Size(1000, 640);
+        Controls.Add(mainSplit);
+        Controls.Add(statusStrip);
+        Controls.Add(menuStrip);
+        MainMenuStrip = menuStrip;
+        KeyPreview = true;
+        Name = "MainForm";
+        StartPosition = FormStartPosition.CenterScreen;
+        Text = "Claude 질문 기록 (history.jsonl)";
+        Load += MainForm_Load;
+        Activated += MainForm_Activated;
+        KeyDown += MainForm_KeyDown;
+        menuStrip.ResumeLayout(false);
+        menuStrip.PerformLayout();
+        pnlRecentHeader.ResumeLayout(false);
+        pnlRecentHeader.PerformLayout();
+        pnlSessionHeader.ResumeLayout(false);
+        pnlSessionHeader.PerformLayout();
+        leftSplit.Panel1.ResumeLayout(false);
+        leftSplit.Panel2.ResumeLayout(false);
+        ((System.ComponentModel.ISupportInitialize)leftSplit).EndInit();
+        leftSplit.ResumeLayout(false);
+        mainSplit.Panel1.ResumeLayout(false);
+        mainSplit.Panel2.ResumeLayout(false);
+        ((System.ComponentModel.ISupportInitialize)mainSplit).EndInit();
+        mainSplit.ResumeLayout(false);
+        tabControl.ResumeLayout(false);
+        tabAll.ResumeLayout(false);
+        tabAll.PerformLayout();
+        topPanel.ResumeLayout(false);
+        topPanel.PerformLayout();
+        splitContainer.Panel1.ResumeLayout(false);
+        splitContainer.Panel2.ResumeLayout(false);
+        splitContainer.Panel2.PerformLayout();
+        ((System.ComponentModel.ISupportInitialize)splitContainer).EndInit();
+        splitContainer.ResumeLayout(false);
+        statusStrip.ResumeLayout(false);
+        statusStrip.PerformLayout();
+        ResumeLayout(false);
+        PerformLayout();
+    }
+
+    #endregion
+
+    private MenuStrip menuStrip;
+    private ToolStripMenuItem mnuFile;
+    private ToolStripMenuItem mnuOpen;
+    private ToolStripSeparator mnuSep1;
+    private ToolStripMenuItem mnuRunAtStartup;
+    private ToolStripSeparator mnuSep2;
+    private ToolStripMenuItem mnuExit;
+    private OpenFileDialog openFileDialog;
+    private SplitContainer mainSplit;
+    private SplitContainer leftSplit;
+    private Panel pnlSessionHeader;
+    private Button btnOpenSession;
+    private Label lblSessions;
+    private ListView lstSessions;
+    private ContextMenuStrip mnuSessions;
+    private ToolStripMenuItem mnuSessionOpenFolder;
+    private ColumnHeader colSessionProject;
+    private ColumnHeader colSessionId;
+    private Panel pnlRecentHeader;
+    private Button btnRecentFolder;
+    private Label lblRecent;
+    private ListView lstRecent;
+    private ColumnHeader colRecentName;
+    private ColumnHeader colRecentFolder;
+    private TabControl tabControl;
+    private TabPage tabAll;
+    private FlowLayoutPanel topPanel;
+    private Label lblSearch;
+    private TextBox txtSearch;
+    private Button btnRefresh;
+    private Button btnOpenHistoryFile;
+    private Button btnCheckAll;
+    private Button btnUncheckAll;
+    private Button btnDelete;
+    private Button btnDeleteCommands;
+    private SplitContainer splitContainer;
+    private ListView listView;
+    private ColumnHeader colTime;
+    private ColumnHeader colProject;
+    private ColumnHeader colDisplay;
+    private TextBox txtDetail;
+    private StatusStrip statusStrip;
+    private ToolStripStatusLabel lblStatus;
+}

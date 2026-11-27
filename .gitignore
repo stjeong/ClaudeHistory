@@ -1,0 +1,14 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Python requirements (never commit)
+requirements.txt
+
+# Local Claude conversation logs
+.claude.conv.*

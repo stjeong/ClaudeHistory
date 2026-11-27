@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyName>ClaudeHistory</AssemblyName>
+    <RootNamespace>ClaudeHistory</RootNamespace>
+    <!-- 실행 파일 아이콘 (탐색기, 작업 표시줄 고정) -->
+    <ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 창 아이콘 (제목 표시줄, 작업 표시줄): MainForm 에서 리소스로 읽는다 -->
+    <EmbeddedResource Include="app.ico" LogicalName="ClaudeHistory.app.ico" />
+  </ItemGroup>
+
+</Project>

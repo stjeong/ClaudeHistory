@@ -1,0 +1,1078 @@
+namespace ClaudeHistory;
+
+public partial class MainForm : Form
+{
+    private readonly string _path = HistoryFile.DefaultPath;
+    private List<HistoryEntry> _entries = new();
+    private readonly HashSet<HistoryEntry> _checked = new();
+    private bool _populating;
+
+    public MainForm()
+    {
+        InitializeComponent();
+        // 창 아이콘: 실행 파일에 넣은 app.ico (여러 크기 포함)
+        using (var s = typeof(MainForm).Assembly.GetManifestResourceStream("ClaudeHistory.app.ico"))
+            if (s != null) Icon = new Icon(s);
+        // 탭 머리글에 × 버튼 자리를 확보 (TabControl.Padding 은 DPI 에 따라 자동 조정되지 않음)
+        // 탭 폭 = 글자 폭 + 2 × Padding.X 이고, × 버튼 영역이 왼쪽 여백 포함 30 을 쓰므로 여유를 두어 18
+        tabControl.Padding = new Point(LogicalToDeviceUnits(18), LogicalToDeviceUnits(4));
+        EnableFileDrop(this);
+    }
+
+    // ───────────── 탐색기에서 파일 끌어다 놓기 ─────────────
+
+    /// <summary>
+    /// 컨트롤과 그 하위 컨트롤 모두에서 파일 드롭을 받도록 한다.
+    /// 드래그 이벤트는 부모로 전달되지 않으므로, 커서 아래의 어떤 컨트롤에 놓아도 되도록
+    /// 각 컨트롤에 연결하고, 나중에 추가되는 컨트롤(새 파일 탭 등)에도 자동으로 연결한다.
+    /// </summary>
+    private void EnableFileDrop(Control control)
+    {
+        control.AllowDrop = true;
+        control.DragEnter += FileDrop_DragEnter;
+        control.DragDrop += FileDrop_DragDrop;
+        control.ControlAdded += (_, e) => { if (e.Control != null) EnableFileDrop(e.Control); };
+        foreach (Control child in control.Controls) EnableFileDrop(child);
+    }
+
+    private static string[] GetDroppedFiles(DragEventArgs e) =>
+        e.Data?.GetData(DataFormats.FileDrop) is string[] paths
+            ? paths.Where(File.Exists).ToArray()   // 폴더는 제외
+            : Array.Empty<string>();
+
+    private void FileDrop_DragEnter(object? sender, DragEventArgs e)
+    {
+        e.Effect = GetDroppedFiles(e).Length > 0 ? DragDropEffects.Copy : DragDropEffects.None;
+    }
+
+    private void FileDrop_DragDrop(object? sender, DragEventArgs e)
+    {
+        var files = GetDroppedFiles(e);
+        if (files.Length == 0) return;
+
+        // 드롭 처리 중에는 탐색기가 응답을 기다리므로, 파일 열기(오류 대화상자 포함)는
+        // 드롭이 끝난 뒤에 수행한다.
+        BeginInvoke(() =>
+        {
+            foreach (var f in files) OpenConversationFile(f);
+            Activate();
+        });
+    }
+
+    private void MainForm_Load(object? sender, EventArgs e)
+    {
+        // 왼쪽 목록 폭 (DPI 반영, 허용 범위 안으로 보정)
+        int max = mainSplit.Width - mainSplit.Panel2MinSize - mainSplit.SplitterWidth;
+        if (max > mainSplit.Panel1MinSize)
+            mainSplit.SplitterDistance = Math.Clamp(LogicalToDeviceUnits(260), mainSplit.Panel1MinSize, max);
+
+        // 왼쪽 위(열었던 파일)와 아래(세션 목록)를 절반씩. 창 크기가 바뀌면 비율대로 함께 늘어난다.
+        int leftMax = leftSplit.Height - leftSplit.Panel2MinSize - leftSplit.SplitterWidth;
+        if (leftMax > leftSplit.Panel1MinSize)
+            leftSplit.SplitterDistance = Math.Clamp((leftSplit.Height - leftSplit.SplitterWidth) / 2, leftSplit.Panel1MinSize, leftMax);
+
+        // 저장된 "열었던 파일" 목록을 보여주되, 그사이 없어진 파일은 목록에서 지운다.
+        _recent.RemoveMissing();
+        PopulateRecent();
+        LoadHistory();
+    }
+
+    // ───────────── 왼쪽: 그동안 열었던 파일 목록 ─────────────
+
+    private readonly RecentFiles _recent = RecentFiles.Load();
+
+    /// <summary>목록에 보여줄 순서: 파일의 수정한 날짜가 최근인 것부터, 없는 파일은 맨 아래.</summary>
+    private List<(string Path, DateTime? Modified)> GetRecentInDisplayOrder() =>
+        _recent.Items
+            .Select(p => (Path: p, Modified: File.Exists(p) ? File.GetLastWriteTime(p) : (DateTime?)null))
+            .OrderByDescending(x => x.Modified.HasValue)
+            .ThenByDescending(x => x.Modified)
+            .ToList();
+
+    /// <summary>지금 목록에 보이는 순서와 파일 존재 여부 (다시 그릴 필요가 있는지 비교용)</summary>
+    private string _recentShownKey = "";
+
+    /// <summary>목록을 다시 채우는 중 (이때의 선택 변경으로 탭이 바뀌지 않도록)</summary>
+    private bool _populatingRecent;
+
+    private static string RecentKey(IEnumerable<(string Path, DateTime? Modified)> rows) =>
+        string.Join("\n", rows.Select(r => (r.Modified.HasValue ? "+" : "-") + r.Path));
+
+    /// <param name="selectPath">선택할 파일. 생략하면 지금 선택된 파일을 그대로 선택해 둔다.</param>
+    private void PopulateRecent(string? selectPath = null)
+    {
+        selectPath ??= lstRecent.SelectedItems.Count > 0 ? lstRecent.SelectedItems[0].Tag as string : null;
+        var rows = GetRecentInDisplayOrder();
+
+        _populatingRecent = true;
+        lstRecent.BeginUpdate();
+        try
+        {
+            lstRecent.Items.Clear();
+            foreach (var (path, modified) in rows)
+            {
+                bool exists = modified.HasValue;
+                var item = new ListViewItem(RecentDisplayName(path))
+                {
+                    Tag = path,
+                    ToolTipText = exists
+                        ? $"{path}\n수정한 날짜: {modified:yyyy-MM-dd HH:mm:ss}"
+                        : path + "\n(파일이 없습니다)",
+                    ForeColor = exists ? SystemColors.WindowText : SystemColors.GrayText,
+                };
+                item.SubItems.Add(Path.GetDirectoryName(path) ?? "");
+                lstRecent.Items.Add(item);
+                if (selectPath != null && string.Equals(path, selectPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    item.Selected = true;
+                    item.Focused = true;
+                }
+            }
+        }
+        finally
+        {
+            lstRecent.EndUpdate();
+            _populatingRecent = false;
+        }
+        _recentShownKey = RecentKey(rows);
+        FitRecentColumns();
+        UpdateRecentButtons();
+    }
+
+    /// <summary>
+    /// 창으로 돌아올 때, 그사이 파일이 수정돼(conv-logger 기록 등) 순서가 바뀌었거나
+    /// 파일이 없어졌으면 목록을 다시 그린다. 바뀐 게 없으면 그대로 둔다.
+    /// </summary>
+    private void MainForm_Activated(object? sender, EventArgs e)
+    {
+        if (RecentKey(GetRecentInDisplayOrder()) != _recentShownKey) PopulateRecent();
+    }
+
+    /// <summary>
+    /// "파일" 칼럼에 보여줄 이름: "[폴더명] 파일명".
+    /// 예) c:\temp\mkey\.claude.conv.2026-11-25.txt → "[mkey] .claude.conv.2026-11-25.txt"
+    /// (드라이브 루트에 있는 파일은 "[C:\] 파일명")
+    /// </summary>
+    internal static string RecentDisplayName(string path)
+    {
+        var dir = Path.GetDirectoryName(path) ?? "";
+        var folder = Path.GetFileName(dir.TrimEnd('\\', '/'));
+        if (folder.Length == 0) folder = dir;
+        return $"[{folder}] {Path.GetFileName(path)}";
+    }
+
+    /// <summary>
+    /// 파일 탭의 제목: "[폴더명] 월-일".
+    /// 예) c:\temp\mkey\.claude.conv.2026-11-25.txt → "[mkey] 11-25",
+    ///     같은 날짜의 다음 번호 파일(.claude.conv.2026-11-25-2.txt) → "[mkey] 11-25 (2)".
+    /// 이름에 날짜가 없는 파일은 "[폴더명] 파일명".
+    /// </summary>
+    internal static string FileTabTitle(string path)
+    {
+        var display = RecentDisplayName(path);   // "[폴더명] 파일명"
+        var m = ConvFileName.Match(Path.GetFileName(path));
+        if (!m.Success) return display;
+        var folderPart = display[..(display.IndexOf("] ", StringComparison.Ordinal) + 1)];
+        var date = m.Groups[1].Value;            // yyyy-MM-dd
+        var part = m.Groups[2].Success ? $" ({m.Groups[2].Value})" : "";
+        return $"{folderPart} {date[5..]}{part}";
+    }
+
+    /// <summary>"파일" 칼럼은 내용에 맞추고, "폴더" 칼럼이 남은 폭을 차지하게 한다.</summary>
+    private void FitRecentColumns()
+    {
+        if (lstRecent.Items.Count > 0)
+            lstRecent.AutoResizeColumn(colRecentName.Index, ColumnHeaderAutoResizeStyle.ColumnContent);
+        else
+            colRecentName.Width = LogicalToDeviceUnits(160);
+        colRecentFolder.Width = Math.Max(lstRecent.ClientSize.Width - colRecentName.Width, LogicalToDeviceUnits(80));
+    }
+
+    private void lstRecent_Resize(object? sender, EventArgs e) => FitRecentColumns();
+
+    /// <summary>Del 키: 선택한 파일을 (확인 후) 휴지통으로 삭제하고, 열려 있는 탭도 닫는다.</summary>
+    private void lstRecent_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyCode != Keys.Delete) return;
+        e.Handled = true;
+        if (lstRecent.SelectedItems.Count == 0 || lstRecent.SelectedItems[0].Tag is not string path) return;
+        int index = lstRecent.SelectedIndices[0];
+
+        if (File.Exists(path))
+        {
+            var answer = MessageBox.Show(this,
+                $"이 파일을 삭제할까요?\n{path}\n\n(파일은 휴지통으로 이동하며, 열려 있는 탭도 닫힙니다.)",
+                "파일 삭제", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
+            if (answer != DialogResult.Yes) return;
+            try
+            {
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path,
+                    Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"파일을 삭제하지 못했습니다.\n{ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+        }
+        // 파일이 이미 없으면 묻지 않고 목록에서만 지운다.
+
+        var tab = FindFileTab(path);
+        if (tab != null) CloseTab(tabControl.TabPages.IndexOf(tab));
+
+        _recent.Remove(path);
+        PopulateRecent();
+        if (lstRecent.Items.Count > 0)
+        {
+            // 삭제한 위치의 다음 항목을 선택해 연속 삭제가 편하도록
+            int idx = Math.Min(index, lstRecent.Items.Count - 1);
+            lstRecent.Items[idx].Selected = true;
+            lstRecent.Items[idx].Focused = true;
+            lstRecent.EnsureVisible(idx);
+        }
+        lblStatus.Text = $"삭제했습니다 (휴지통): {path}";
+    }
+
+    /// <summary>"디렉터리" 버튼은 목록에서 항목이 선택됐을 때만 누를 수 있다.</summary>
+    private void UpdateRecentButtons() => btnRecentFolder.Enabled = lstRecent.SelectedItems.Count > 0;
+
+    /// <summary>선택된 파일의 디렉터리를 탐색기로 연다 (파일이 있으면 그 파일을 선택한 상태로).</summary>
+    private void btnRecentFolder_Click(object? sender, EventArgs e)
+    {
+        if (lstRecent.SelectedItems.Count == 0 || lstRecent.SelectedItems[0].Tag is not string path) return;
+
+        var start = BuildExplorerStartInfo(path);
+        if (start == null)
+        {
+            MessageBox.Show(this, $"디렉터리를 찾을 수 없습니다.\n{Path.GetDirectoryName(path)}",
+                "디렉터리", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        try
+        {
+            System.Diagnostics.Process.Start(start);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"탐색기를 열지 못했습니다.\n{ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    /// <summary>
+    /// 탐색기 실행 정보. 파일이 있으면 "/select," 로 그 파일을 선택한 채 폴더를 열고,
+    /// 파일은 없고 폴더만 있으면 폴더를 연다. 둘 다 없으면 null.
+    /// </summary>
+    internal static System.Diagnostics.ProcessStartInfo? BuildExplorerStartInfo(string path)
+    {
+        string? args = null;
+        if (File.Exists(path))
+            args = $"/select,\"{path}\"";
+        else if (Path.GetDirectoryName(path) is { } dir && Directory.Exists(dir))
+            args = $"\"{dir}\"";
+        return args == null ? null : new System.Diagnostics.ProcessStartInfo("explorer.exe", args) { UseShellExecute = true };
+    }
+
+    /// <summary>항목을 선택했을 때 그 파일의 탭이 이미 열려 있으면 그 탭을 활성화한다 (다시 읽지는 않음).</summary>
+    private void lstRecent_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        UpdateRecentButtons();
+        if (_populatingRecent) return;
+        if (lstRecent.SelectedItems.Count == 0 || lstRecent.SelectedItems[0].Tag is not string path) return;
+        var tab = FindFileTab(path);
+        if (tab != null && tabControl.SelectedTab != tab) tabControl.SelectedTab = tab;
+    }
+
+    /// <summary>항목을 더블 클릭하거나 Enter 키를 누르면 오른쪽 탭 뷰에서 연다.</summary>
+    private void lstRecent_ItemActivate(object? sender, EventArgs e)
+    {
+        if (lstRecent.SelectedItems.Count == 0 || lstRecent.SelectedItems[0].Tag is not string path) return;
+
+        if (!File.Exists(path))
+        {
+            var answer = MessageBox.Show(this,
+                $"파일을 찾을 수 없습니다.\n{path}\n\n목록에서 제거할까요?",
+                "열었던 파일", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            if (answer == DialogResult.Yes)
+            {
+                _recent.Remove(path);
+                PopulateRecent();
+            }
+            return;
+        }
+        OpenConversationFile(path);
+    }
+
+    private void LoadHistory()
+    {
+        if (!File.Exists(_path))
+        {
+            _entries = new();
+            _checked.Clear();
+            Populate();
+            PopulateSessions();
+            SetAllStatus($"파일이 없습니다: {_path}");
+            return;
+        }
+        try
+        {
+            _entries = HistoryFile.Load(_path)
+                .OrderByDescending(x => x.Time ?? DateTime.MinValue)   // 최근 질문이 위로
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"파일을 읽지 못했습니다.\n{ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+        _checked.Clear();
+        Populate();
+        PopulateSessions();
+    }
+
+    // ───────────── 왼쪽 아래: 세션 목록 ─────────────
+
+    /// <summary>
+    /// history.jsonl 의 sessionId 를 중복 없이 보여준다. 세션마다 가장 최근 질문의 timestamp 를 기준으로
+    /// 최근 세션이 위로 오게 정렬하고, project 는 그 최근 질문의 것을 쓴다. (검색 필터와는 무관)
+    /// </summary>
+    private void PopulateSessions()
+    {
+        var sessions = _entries
+            .Where(x => x.SessionId.Length > 0)
+            .GroupBy(x => x.SessionId)
+            .Select(g =>
+            {
+                var latest = g.MaxBy(x => x.Time ?? DateTime.MinValue)!;
+                return (Id: g.Key, latest.Project, Last: latest.Time, First: g.Min(x => x.Time), Count: g.Count());
+            })
+            .OrderByDescending(s => s.Last ?? DateTime.MinValue)
+            .ToList();
+
+        var selectedId = SelectedSession()?.Id;
+        lstSessions.BeginUpdate();
+        try
+        {
+            lstSessions.Items.Clear();
+            foreach (var s in sessions)
+            {
+                var item = new ListViewItem(s.Project)
+                {
+                    Tag = new SessionInfo(s.Id, s.Project),
+                    ToolTipText = $"{s.Project}\nsessionId: {s.Id}\n" +
+                                  $"질문 {s.Count}개 · {s.First:yyyy-MM-dd HH:mm:ss} ~ {s.Last:yyyy-MM-dd HH:mm:ss}",
+                    Selected = s.Id == selectedId,
+                };
+                item.SubItems.Add(s.Id);
+                lstSessions.Items.Add(item);
+            }
+        }
+        finally
+        {
+            lstSessions.EndUpdate();
+        }
+        lblSessions.Text = $"세션 목록 ({sessions.Count})";
+        _sessionsColumnsUserSized = false;   // 목록을 새로 채울 때는 다시 내용에 맞춘다
+        FitSessionColumns();
+        btnOpenSession.Enabled = lstSessions.SelectedItems.Count > 0;
+    }
+
+    private sealed record SessionInfo(string Id, string Project);
+
+    private SessionInfo? SelectedSession() =>
+        lstSessions.SelectedItems.Count > 0 ? lstSessions.SelectedItems[0].Tag as SessionInfo : null;
+
+    /// <summary>
+    /// 세션 항목을 더블 클릭(또는 Enter)하면 그 project 디렉터리의 대화 기록 파일 중
+    /// 가장 최신 날짜의 .claude.conv.*.txt 를 탭 뷰로 연다.
+    /// </summary>
+    private void lstSessions_ItemActivate(object? sender, EventArgs e)
+    {
+        if (SelectedSession() is not { } s) return;
+        if (!Directory.Exists(s.Project))
+        {
+            MessageBox.Show(this, $"project 디렉터리가 없습니다.\n{s.Project}", "대화 기록 열기", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        var file = FindLatestConvFile(s.Project);
+        if (file == null)
+        {
+            MessageBox.Show(this, $"project 디렉터리에 .claude.conv.*.txt 파일이 없습니다.\n{s.Project}",
+                "대화 기록 열기", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        OpenConversationFile(file);
+    }
+
+    // conv-logger 가 만드는 이름: .claude.conv.2026-11-25.txt, 크기가 커지면 .claude.conv.2026-11-25-2.txt, -3 ...
+    private static readonly System.Text.RegularExpressions.Regex ConvFileName =
+        new(@"^\.claude\.conv\.(\d{4}-\d{2}-\d{2})(?:-(\d+))?\.txt$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// 디렉터리의 .claude.conv.*.txt 중 가장 최신 파일. 파일 이름의 날짜(같은 날짜면 뒤 번호)가 기준이고,
+    /// 이름에서 날짜를 읽을 수 없는 파일은 수정한 날짜를 쓴다. 없으면 null.
+    /// </summary>
+    internal static string? FindLatestConvFile(string dir)
+    {
+        try
+        {
+            return Directory.EnumerateFiles(dir, ".claude.conv.*.txt")
+                .Select(path =>
+                {
+                    var m = ConvFileName.Match(Path.GetFileName(path));
+                    var modified = File.GetLastWriteTime(path);
+                    var date = m.Success && DateTime.TryParseExact(m.Groups[1].Value, "yyyy-MM-dd",
+                        System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d)
+                        ? d : modified.Date;
+                    int part = m.Success && m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : 1;
+                    return (path, date, part, modified);
+                })
+                .OrderByDescending(x => x.date)
+                .ThenByDescending(x => x.part)
+                .ThenByDescending(x => x.modified)
+                .Select(x => x.path)
+                .FirstOrDefault();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 우클릭 메뉴는 항목 위에서만 연다. 마우스로 연 경우 그 위치의 항목을 선택하고,
+    /// 키보드(메뉴 키, Shift+F10)로 연 경우에는 선택된 항목이 있을 때만 연다.
+    /// </summary>
+    private void mnuSessions_Opening(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        var hit = lstSessions.HitTest(lstSessions.PointToClient(Cursor.Position)).Item;
+        if (hit != null)
+        {
+            if (!hit.Selected)
+            {
+                lstSessions.SelectedItems.Clear();
+                hit.Selected = true;
+            }
+            hit.Focused = true;
+        }
+        e.Cancel = SelectedSession() == null;
+    }
+
+    /// <summary>우클릭 메뉴 "디렉터리 열기": 선택한 세션의 project 디렉터리를 탐색기로 연다.</summary>
+    private void mnuSessionOpenFolder_Click(object? sender, EventArgs e)
+    {
+        if (SelectedSession() is not { } s) return;
+        if (!Directory.Exists(s.Project))
+        {
+            MessageBox.Show(this, $"project 디렉터리가 없습니다.\n{s.Project}", "디렉터리 열기", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        try
+        {
+            System.Diagnostics.Process.Start(BuildOpenFolderStartInfo(s.Project));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"탐색기를 열지 못했습니다.\n{ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    /// <summary>폴더를 탐색기로 여는 실행 정보 (루트 "C:\" 처럼 끝에 \ 가 있으면 따옴표가 이스케이프되지 않게 \ 를 하나 더 붙인다)</summary>
+    internal static System.Diagnostics.ProcessStartInfo BuildOpenFolderStartInfo(string dir)
+    {
+        var arg = dir.EndsWith('\\') ? dir + "\\" : dir;
+        return new("explorer.exe", $"\"{arg}\"") { UseShellExecute = true };
+    }
+
+    /// <summary>"세션 열기" 버튼은 세션이 선택됐을 때만 누를 수 있다.</summary>
+    private void lstSessions_SelectedIndexChanged(object? sender, EventArgs e) =>
+        btnOpenSession.Enabled = lstSessions.SelectedItems.Count > 0;
+
+    /// <summary>
+    /// 선택한 세션의 project 디렉터리를 현재 디렉터리로 한 명령 창을 열고
+    /// "claude --resume &lt;sessionId&gt;" 로 그 세션을 이어서 시작한다.
+    /// </summary>
+    private void btnOpenSession_Click(object? sender, EventArgs e)
+    {
+        if (SelectedSession() is not { } s) return;
+
+        // sessionId 는 명령줄에 그대로 들어가므로 UUID 형식만 허용한다.
+        if (!Guid.TryParse(s.Id, out _))
+        {
+            MessageBox.Show(this, $"sessionId 형식이 올바르지 않습니다.\n{s.Id}", "세션 열기", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (!Directory.Exists(s.Project))
+        {
+            MessageBox.Show(this, $"project 디렉터리가 없습니다.\n{s.Project}", "세션 열기", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (!SessionTranscriptExists(s.Id))
+        {
+            var answer = MessageBox.Show(this,
+                $"이 세션의 대화 기록 파일을 찾을 수 없습니다.\n(~\\.claude\\projects 아래 {s.Id}.jsonl)\n\n" +
+                "오래된 세션은 정리되어 이어서 시작하지 못할 수 있습니다. 그래도 실행할까요?",
+                "세션 열기", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (answer != DialogResult.Yes) return;
+        }
+
+        try
+        {
+            System.Diagnostics.Process.Start(BuildResumeStartInfo(s.Project, s.Id));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"명령 창을 열지 못했습니다.\n{ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    /// <summary>project 디렉터리에서 새 명령 창을 열어 claude --resume 을 실행한다 (끝나도 창은 남는다).</summary>
+    internal static System.Diagnostics.ProcessStartInfo BuildResumeStartInfo(string project, string sessionId) =>
+        new("cmd.exe", $"/k claude --resume {sessionId}")
+        {
+            WorkingDirectory = project,
+            UseShellExecute = true,   // 새 콘솔 창으로 띄운다
+        };
+
+    /// <summary>~\.claude\projects\&lt;프로젝트 폴더&gt;\&lt;sessionId&gt;.jsonl 이 있는지</summary>
+    private static bool SessionTranscriptExists(string sessionId)
+    {
+        var projects = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "projects");
+        if (!Directory.Exists(projects)) return false;
+        try
+        {
+            return Directory.EnumerateDirectories(projects)
+                .Any(d => File.Exists(Path.Combine(d, sessionId + ".jsonl")));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 칼럼 폭을 내용에 맞추되, 긴 project 경로 때문에 sessionId 가 화면 밖으로 밀리지 않도록
+    /// project 칼럼은 목록 폭의 절반까지로 제한한다 (전체 값은 툴팁에 표시).
+    /// </summary>
+    private void FitSessionColumns()
+    {
+        if (_fittingSessions) return;   // 폭 조정 중에 다시 불리지 않도록
+        _fittingSessions = true;
+        try
+        {
+            FitSessionColumnsCore();
+            _sessionsFittedWidth = lstSessions.ClientSize.Width;
+        }
+        finally
+        {
+            _fittingSessions = false;
+        }
+    }
+
+    private bool _fittingSessions;
+    private int _sessionsFittedWidth = -1;
+    /// <summary>사용자가 마우스로 칼럼 폭을 바꿨으면, 목록을 새로 채우기 전까지 자동 맞춤을 하지 않는다.</summary>
+    private bool _sessionsColumnsUserSized;
+
+    private void lstSessions_ColumnWidthChanged(object? sender, ColumnWidthChangedEventArgs e)
+    {
+        if (!_fittingSessions) _sessionsColumnsUserSized = true;
+    }
+
+    private void FitSessionColumnsCore()
+    {
+        var style = lstSessions.Items.Count > 0 ? ColumnHeaderAutoResizeStyle.ColumnContent : ColumnHeaderAutoResizeStyle.HeaderSize;
+        lstSessions.AutoResizeColumn(colSessionProject.Index, style);
+        lstSessions.AutoResizeColumn(colSessionId.Index, style);
+        int half = lstSessions.ClientSize.Width / 2;
+        if (half > 0 && colSessionProject.Width > half) colSessionProject.Width = half;
+    }
+
+    /// <summary>목록 폭이 실제로 바뀌었고 사용자가 칼럼 폭을 직접 조정하지 않았을 때만 다시 맞춘다.</summary>
+    private void lstSessions_Resize(object? sender, EventArgs e)
+    {
+        if (_sessionsColumnsUserSized || lstSessions.ClientSize.Width == _sessionsFittedWidth) return;
+        FitSessionColumns();
+    }
+
+    private void Populate()
+    {
+        var filter = txtSearch.Text.Trim();
+        _populating = true;
+        listView.BeginUpdate();
+        try
+        {
+            listView.Items.Clear();
+            var items = new List<ListViewItem>();
+            foreach (var en in _entries)
+            {
+                if (filter.Length > 0 &&
+                    !en.Display.Contains(filter, StringComparison.OrdinalIgnoreCase) &&
+                    !en.Project.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var display = en.Display.Replace("\r", " ").Replace("\n", " ");
+                if (display.Length > 500) display = display[..500] + "…";
+                if (en.PastedCount > 0) display += $"  [붙여넣기 {en.PastedCount}개]";
+
+                var item = new ListViewItem(en.Time?.ToString("yyyy-MM-dd HH:mm:ss") ?? "")
+                {
+                    Tag = en,
+                    Checked = _checked.Contains(en),
+                };
+                item.SubItems.Add(en.Project);
+                item.SubItems.Add(display);
+                items.Add(item);
+            }
+            listView.Items.AddRange(items.ToArray());
+        }
+        finally
+        {
+            listView.EndUpdate();
+            _populating = false;
+        }
+        txtDetail.Clear();
+        FitTimeColumn();
+        FitDisplayColumn();
+        UpdateStatus();
+    }
+
+    /// <summary>"시간" 칼럼을 시간 텍스트(체크박스 포함)가 모두 보이도록 넓힌다.</summary>
+    private void FitTimeColumn()
+    {
+        int textWidth = TextRenderer.MeasureText("0000-00-00 00:00:00", listView.Font).Width;
+        int checkBoxWidth = SystemInformation.MenuCheckSize.Width + LogicalToDeviceUnits(8);
+        int width = textWidth + checkBoxWidth + LogicalToDeviceUnits(12);
+        if (listView.Items.Count > 0)
+        {
+            // 실제 내용 기준 자동 맞춤 결과가 더 크면 그 값을 사용
+            listView.AutoResizeColumn(colTime.Index, ColumnHeaderAutoResizeStyle.ColumnContent);
+            width = Math.Max(width, colTime.Width);
+        }
+        colTime.Width = width;
+    }
+
+    /// <summary>"질문" 칼럼이 목록의 남은 폭을 모두 차지하도록 맞춘다.</summary>
+    private void FitDisplayColumn()
+    {
+        int others = colTime.Width + colProject.Width;
+        int width = listView.ClientSize.Width - others;
+        colDisplay.Width = Math.Max(width, LogicalToDeviceUnits(100));
+    }
+
+    private void listView_Resize(object? sender, EventArgs e) => FitDisplayColumn();
+
+    private string _allStatus = "";
+
+    private void UpdateStatus()
+    {
+        var visibleChecked = listView.CheckedItems.Count;
+        SetAllStatus($"전체 {_entries.Count}개 · 표시 {listView.Items.Count}개 · 선택 {visibleChecked}개   |   {_path}");
+        btnDelete.Text = visibleChecked > 0 ? $"삭제 ({visibleChecked})" : "삭제";
+        btnDelete.Enabled = visibleChecked > 0;
+    }
+
+    /// <summary>"전체 기록" 탭의 상태 문구. 그 탭이 보일 때만 상태 표시줄에 반영한다.</summary>
+    private void SetAllStatus(string text)
+    {
+        _allStatus = text;
+        if (tabControl.SelectedTab == tabAll) lblStatus.Text = text;
+    }
+
+    // ───────────── 파일 메뉴 / 탭 ─────────────
+
+    private void mnuOpen_Click(object? sender, EventArgs e)
+    {
+        if (openFileDialog.ShowDialog(this) != DialogResult.OK) return;
+        OpenConversationFile(openFileDialog.FileName);
+    }
+
+    private void mnuExit_Click(object? sender, EventArgs e) => Close();
+
+    // ───────────── Run at startup (HKCU\...\Run) ─────────────
+
+    private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string RunValueName = "ClaudeHistory";
+
+    /// <summary>레지스트리에 기록할 값: 따옴표로 감싼 현재 실행 파일 경로</summary>
+    private static string RunCommand => $"\"{Application.ExecutablePath}\"";
+
+    /// <summary>Run 키에 이 프로그램(현재 실행 파일 경로)이 등록돼 있는지</summary>
+    internal static bool IsRunAtStartupEnabled()
+    {
+        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKeyPath);
+        return key?.GetValue(RunValueName) is string v &&
+               string.Equals(v.Trim().Trim('"'), Application.ExecutablePath, StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static void SetRunAtStartup(bool enable)
+    {
+        using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKeyPath);
+        if (enable) key.SetValue(RunValueName, RunCommand, Microsoft.Win32.RegistryValueKind.String);
+        else key.DeleteValue(RunValueName, throwOnMissingValue: false);
+    }
+
+    /// <summary>메뉴를 열 때마다 레지스트리의 실제 상태로 체크 표시를 맞춘다.</summary>
+    private void mnuFile_DropDownOpening(object? sender, EventArgs e) =>
+        mnuRunAtStartup.Checked = IsRunAtStartupEnabled();
+
+    private void mnuRunAtStartup_Click(object? sender, EventArgs e)
+    {
+        try
+        {
+            SetRunAtStartup(!IsRunAtStartupEnabled());
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            MessageBox.Show(this, $"시작 프로그램 설정을 바꾸지 못했습니다.\n{ex.Message}", "Run at startup",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        mnuRunAtStartup.Checked = IsRunAtStartupEnabled();
+        lblStatus.Text = mnuRunAtStartup.Checked
+            ? "Windows 시작 시 자동 실행하도록 등록했습니다."
+            : "Windows 시작 시 자동 실행 등록을 해제했습니다.";
+    }
+
+    /// <summary>해당 파일이 열려 있는 탭, 없으면 null</summary>
+    private TabPage? FindFileTab(string fullPath)
+    {
+        foreach (TabPage page in tabControl.TabPages)
+        {
+            if (page.Tag is ConversationView view &&
+                string.Equals(view.FilePath, fullPath, StringComparison.OrdinalIgnoreCase))
+                return page;
+        }
+        return null;
+    }
+
+    /// <summary>대화 기록 파일을 새 탭으로 연다. 이미 열려 있으면 그 탭을 다시 읽어 보여준다.</summary>
+    private void OpenConversationFile(string path)
+    {
+        var full = Path.GetFullPath(path);
+        if (File.Exists(full))
+        {
+            _recent.Add(full);              // 열었던 파일 목록 맨 위로
+            PopulateRecent(selectPath: full);
+        }
+
+        var opened = FindFileTab(full);
+        if (opened != null)
+        {
+            tabControl.SelectedTab = opened;
+            ((ConversationView)opened.Tag!).LoadFile();
+            return;
+        }
+
+        var view = new ConversationView(full);
+        var tab = new TabPage(FileTabTitle(full))
+        {
+            Tag = view,
+            ToolTipText = full,
+            UseVisualStyleBackColor = true,
+            Padding = new Padding(3),
+        };
+        view.StatusChanged += (_, _) =>
+        {
+            if (tabControl.SelectedTab == tab) lblStatus.Text = view.StatusText;
+        };
+        tab.Controls.Add(view);
+        tabControl.ShowToolTips = true;
+        tabControl.TabPages.Add(tab);
+        tabControl.SelectedTab = tab;
+    }
+
+    private void tabControl_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        lblStatus.Text = tabControl.SelectedTab?.Tag is ConversationView view ? view.StatusText : _allStatus;
+    }
+
+    // ───────────── 탭 닫기 (× 버튼, 마우스 가운데 버튼) ─────────────
+
+    private int _hoverCloseIndex = -1;
+
+    /// <summary>"전체 기록" 탭을 제외한 파일 탭만 닫을 수 있다.</summary>
+    private bool IsClosable(int index) =>
+        index >= 0 && index < tabControl.TabCount && tabControl.TabPages[index] != tabAll;
+
+    /// <summary>탭 머리글 오른쪽의 × 버튼 영역</summary>
+    private Rectangle GetCloseRect(int index)
+    {
+        var r = tabControl.GetTabRect(index);
+        int size = LogicalToDeviceUnits(14);
+        int right = LogicalToDeviceUnits(6);
+        return new Rectangle(r.Right - right - size, r.Top + (r.Height - size) / 2, size, size);
+    }
+
+    private int HitTestClose(Point p)
+    {
+        for (int i = 0; i < tabControl.TabCount; i++)
+            if (IsClosable(i) && GetCloseRect(i).Contains(p)) return i;
+        return -1;
+    }
+
+    private void tabControl_DrawItem(object? sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || e.Index >= tabControl.TabCount) return;
+        var page = tabControl.TabPages[e.Index];
+        var r = tabControl.GetTabRect(e.Index);
+        var g = e.Graphics;
+
+        if (e.Index == tabControl.SelectedIndex)
+            g.FillRectangle(SystemBrushes.Window, Rectangle.Inflate(r, -1, -1));
+
+        if (!IsClosable(e.Index))
+        {
+            TextRenderer.DrawText(g, page.Text, tabControl.Font, r, SystemColors.ControlText,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            return;
+        }
+
+        var close = GetCloseRect(e.Index);
+        int left = LogicalToDeviceUnits(6), gap = LogicalToDeviceUnits(4);
+        var textRect = new Rectangle(r.X + left, r.Y, close.Left - gap - (r.X + left), r.Height);
+        TextRenderer.DrawText(g, page.Text, tabControl.Font, textRect, SystemColors.ControlText,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+
+        bool hover = e.Index == _hoverCloseIndex;
+        var oldMode = g.SmoothingMode;
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        if (hover)
+        {
+            using var bg = new SolidBrush(Color.FromArgb(232, 17, 35));
+            g.FillRectangle(bg, close);
+        }
+        int inset = LogicalToDeviceUnits(4);
+        using (var pen = new Pen(hover ? Color.White : SystemColors.ControlDarkDark, Math.Max(1.5f, LogicalToDeviceUnits(15) / 10f)))
+        {
+            g.DrawLine(pen, close.Left + inset, close.Top + inset, close.Right - inset - 1, close.Bottom - inset - 1);
+            g.DrawLine(pen, close.Right - inset - 1, close.Top + inset, close.Left + inset, close.Bottom - inset - 1);
+        }
+        g.SmoothingMode = oldMode;
+    }
+
+    private void tabControl_MouseMove(object? sender, MouseEventArgs e) => SetHoverClose(HitTestClose(e.Location));
+
+    private void tabControl_MouseLeave(object? sender, EventArgs e) => SetHoverClose(-1);
+
+    private void SetHoverClose(int index)
+    {
+        if (index == _hoverCloseIndex) return;
+        if (IsClosable(_hoverCloseIndex)) tabControl.Invalidate(tabControl.GetTabRect(_hoverCloseIndex));
+        _hoverCloseIndex = index;
+        if (IsClosable(index)) tabControl.Invalidate(tabControl.GetTabRect(index));
+    }
+
+    /// <summary>× 버튼을 왼쪽 클릭하거나, 탭을 가운데 버튼으로 클릭하면 닫는다.</summary>
+    private void tabControl_MouseUp(object? sender, MouseEventArgs e)
+    {
+        if (e.Button == MouseButtons.Left)
+        {
+            int i = HitTestClose(e.Location);
+            if (i >= 0) CloseTab(i);
+        }
+        else if (e.Button == MouseButtons.Middle)
+        {
+            for (int i = 0; i < tabControl.TabCount; i++)
+            {
+                if (IsClosable(i) && tabControl.GetTabRect(i).Contains(e.Location))
+                {
+                    CloseTab(i);
+                    return;
+                }
+            }
+        }
+    }
+
+    private void CloseTab(int index)
+    {
+        if (!IsClosable(index)) return;
+        var page = tabControl.TabPages[index];
+        if (tabControl.SelectedIndex == index)
+        {
+            // 닫는 탭이 선택 중이면 오른쪽 탭, 없으면 왼쪽 탭을 선택
+            tabControl.SelectedIndex = index + 1 < tabControl.TabCount ? index + 1 : index - 1;
+        }
+        _hoverCloseIndex = -1;
+        tabControl.TabPages.Remove(page);
+        page.Dispose();
+    }
+
+    private void listView_ItemChecked(object? sender, ItemCheckedEventArgs e)
+    {
+        if (_populating) return;
+        if (e.Item.Tag is HistoryEntry en)
+        {
+            if (e.Item.Checked) _checked.Add(en); else _checked.Remove(en);
+        }
+        UpdateStatus();
+    }
+
+    private void listView_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        if (listView.SelectedItems.Count == 0 || listView.SelectedItems[0].Tag is not HistoryEntry en)
+        {
+            txtDetail.Clear();
+            return;
+        }
+        txtDetail.Text =
+            $"시간: {en.Time:yyyy-MM-dd HH:mm:ss}\r\n" +
+            $"프로젝트: {en.Project}\r\n" +
+            $"세션: {en.SessionId}\r\n" +
+            (en.PastedCount > 0 ? $"붙여넣은 내용: {en.PastedCount}개\r\n" : "") +
+            "----------------------------------------\r\n" +
+            en.Display.Replace("\r\n", "\n").Replace("\n", "\r\n");
+    }
+
+    private void listView_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyCode == Keys.Delete)
+        {
+            DeleteSelected();
+            e.Handled = true;
+        }
+        else if (e.Control && e.KeyCode == Keys.A)
+        {
+            SetAllChecked(true);
+            e.Handled = true;
+        }
+    }
+
+    private void MainForm_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyCode == Keys.F5)
+        {
+            // 현재 보고 있는 탭을 다시 읽는다.
+            if (tabControl.SelectedTab?.Tag is ConversationView view) view.LoadFile();
+            else LoadHistory();
+            e.Handled = true;
+        }
+    }
+
+    private void txtSearch_TextChanged(object? sender, EventArgs e) => Populate();
+
+    private void btnRefresh_Click(object? sender, EventArgs e) => LoadHistory();
+
+    /// <summary>history.jsonl 파일을 메모장으로 연다.</summary>
+    private void btnOpenHistoryFile_Click(object? sender, EventArgs e)
+    {
+        if (!File.Exists(_path))
+        {
+            MessageBox.Show(this, $"파일이 없습니다.\n{_path}", "파일 보기", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        try
+        {
+            System.Diagnostics.Process.Start(BuildNotepadStartInfo(_path));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"메모장을 열지 못했습니다.\n{ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    internal static System.Diagnostics.ProcessStartInfo BuildNotepadStartInfo(string path) =>
+        new("notepad.exe", $"\"{path}\"") { UseShellExecute = true };
+
+    private void btnCheckAll_Click(object? sender, EventArgs e) => SetAllChecked(true);
+
+    private void btnUncheckAll_Click(object? sender, EventArgs e) => SetAllChecked(false);
+
+    private void btnDelete_Click(object? sender, EventArgs e) => DeleteChecked();
+
+    private void SetAllChecked(bool value)
+    {
+        _populating = true;
+        listView.BeginUpdate();
+        try
+        {
+            foreach (ListViewItem item in listView.Items)
+            {
+                item.Checked = value;
+                if (item.Tag is HistoryEntry en)
+                {
+                    if (value) _checked.Add(en); else _checked.Remove(en);
+                }
+            }
+        }
+        finally
+        {
+            listView.EndUpdate();
+            _populating = false;
+        }
+        UpdateStatus();
+    }
+
+    /// <summary>현재 화면에 보이는 항목 중 체크된 것들을 삭제</summary>
+    private void DeleteChecked()
+    {
+        var targets = listView.CheckedItems.Cast<ListViewItem>()
+            .Select(i => i.Tag).OfType<HistoryEntry>().ToList();
+        if (targets.Count == 0)
+        {
+            MessageBox.Show(this, "삭제할 항목을 체크해 주세요.", "삭제", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        DeleteEntries(targets);
+    }
+
+    /// <summary>Del 키: 목록에서 현재 선택(하이라이트)된 항목을 삭제</summary>
+    private void DeleteSelected()
+    {
+        var targets = listView.SelectedItems.Cast<ListViewItem>()
+            .Select(i => i.Tag).OfType<HistoryEntry>().ToList();
+        if (targets.Count == 0) return;
+
+        int firstIndex = listView.SelectedIndices.Count > 0 ? listView.SelectedIndices[0] : -1;
+        if (DeleteEntries(targets) && firstIndex >= 0 && listView.Items.Count > 0)
+        {
+            // 삭제한 위치의 다음 항목을 선택해 연속 삭제가 편하도록
+            int idx = Math.Min(firstIndex, listView.Items.Count - 1);
+            listView.Items[idx].Selected = true;
+            listView.Items[idx].Focused = true;
+            listView.EnsureVisible(idx);
+        }
+    }
+
+    /// <summary>질문이 아닌 명령어(/context, !dir 등) 기록을 모두 삭제</summary>
+    private void btnDeleteCommands_Click(object? sender, EventArgs e)
+    {
+        var targets = _entries.Where(x => x.IsCommand).ToList();
+        if (targets.Count == 0)
+        {
+            MessageBox.Show(this, "삭제할 명령어 기록이 없습니다.", "명령어 삭제", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        var summary = string.Join("\n", targets
+            .GroupBy(x => x.CommandName)
+            .OrderByDescending(g => g.Count())
+            .Take(15)
+            .Select(g => $"  {g.Key}  ({g.Count()})"));
+        var groups = targets.Select(x => x.CommandName).Distinct().Count();
+        if (groups > 15) summary += $"\n  … 외 {groups - 15}종";
+
+        DeleteEntries(targets, $"명령어 기록 {targets.Count}개를 모두 삭제할까요?\n\n{summary}");
+    }
+
+    private bool DeleteEntries(List<HistoryEntry> targets, string? question = null)
+    {
+        question ??= $"선택한 {targets.Count}개 항목을 history.jsonl 에서 삭제할까요?";
+        var answer = MessageBox.Show(this,
+            $"{question}\n\n(삭제 전 원본은 history.jsonl.bak 으로 백업됩니다.)",
+            "삭제 확인", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
+        if (answer != DialogResult.Yes) return false;
+
+        try
+        {
+            var removed = HistoryFile.Delete(_path, targets);
+            LoadHistory();
+            SetAllStatus($"{removed}개 항목을 삭제했습니다.   |   " + _allStatus);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"삭제하지 못했습니다.\n{ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
+        }
+    }
+}
