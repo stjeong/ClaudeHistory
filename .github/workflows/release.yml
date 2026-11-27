@@ -1,0 +1,77 @@
+# Release 빌드: zip 과 msix 를 만든다.
+#  - v* 태그를 푸시하면 (예: git tag v1.0.0 && git push origin v1.0.0) GitHub Release 를 만들고 파일을 올린다.
+#  - Actions 탭에서 수동 실행하면 빌드 결과를 워크플로 아티팩트로만 올린다.
+#
+# msix 서명 (선택): 저장소 Secrets 에 다음을 등록하면 그 인증서로 서명한다.
+#  - MSIX_PFX_BASE64   : .pfx 파일을 base64 로 인코딩한 문자열
+#  - MSIX_PFX_PASSWORD : .pfx 암호
+# 등록하지 않으면 자체 서명 인증서로 서명하고 공개 인증서(ClaudeHistory.cer)를 함께 올린다.
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '버전 (예: 1.0.0). 비우면 csproj 의 Version'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: 버전 결정
+        id: ver
+        shell: pwsh
+        run: |
+          $v = if ('${{ github.ref_type }}' -eq 'tag') { '${{ github.ref_name }}'.TrimStart('v') } else { '${{ inputs.version }}' }
+          if (-not $v) { $v = ([xml](Get-Content src/ClaudeHistory.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1 }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: 서명 인증서 준비
+        id: cert
+        shell: pwsh
+        env:
+          PFX_BASE64: ${{ secrets.MSIX_PFX_BASE64 }}
+        run: |
+          if ($env:PFX_BASE64) {
+            $path = Join-Path $env:RUNNER_TEMP 'signing.pfx'
+            [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:PFX_BASE64))
+            "pfx=$path" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: 빌드 및 패키징
+        shell: pwsh
+        env:
+          PFX_PASSWORD: ${{ secrets.MSIX_PFX_PASSWORD }}
+        run: |
+          $params = @{ Version = '${{ steps.ver.outputs.version }}' }
+          if ('${{ steps.cert.outputs.pfx }}') {
+            $params.PfxPath = '${{ steps.cert.outputs.pfx }}'
+            $params.PfxPassword = $env:PFX_PASSWORD
+          }
+          ./build/Build-Release.ps1 @params
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClaudeHistory-${{ steps.ver.outputs.version }}
+          path: artifacts/*
+
+      - name: GitHub Release 생성
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true

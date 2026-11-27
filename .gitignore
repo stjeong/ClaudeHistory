@@ -12,3 +12,6 @@ requirements.txt
 
 # Local Claude conversation logs
 .claude.conv.*
+
+# Release build output
+artifacts/
