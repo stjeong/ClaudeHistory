@@ -18,7 +18,41 @@ public partial class MainForm : Form
         // 탭 머리글에 × 버튼 자리를 확보 (TabControl.Padding 은 DPI 에 따라 자동 조정되지 않음)
         // 탭 폭 = 글자 폭 + 2 × Padding.X 이고, × 버튼 영역이 왼쪽 여백 포함 30 을 쓰므로 여유를 두어 18
         tabControl.Padding = new Point(LogicalToDeviceUnits(18), LogicalToDeviceUnits(4));
+        CreateMemoTab();
         EnableFileDrop(this);
+    }
+
+    // ───────────── 메모 탭 ─────────────
+
+    private readonly MemoView _memo = new();
+    private TabPage _memoTab = null!;
+
+    /// <summary>"전체 기록" 다음에 항상 있는 "메모" 탭을 만든다 (닫을 수 없음).</summary>
+    private void CreateMemoTab()
+    {
+        _memoTab = new TabPage(MemoTabTitle()) { Tag = _memo, UseVisualStyleBackColor = true, Padding = new Padding(3) };
+        _memoTab.Controls.Add(_memo);
+        _memo.StatusChanged += (_, _) =>
+        {
+            var title = MemoTabTitle();
+            if (_memoTab.Text != title) _memoTab.Text = title;
+            if (tabControl.SelectedTab == _memoTab) lblStatus.Text = _memo.StatusText;
+        };
+        tabControl.TabPages.Insert(1, _memoTab);
+    }
+
+    /// <summary>저장하지 않은 변경이 있으면 "메모 *"</summary>
+    private string MemoTabTitle() => _memo.IsDirty ? "메모 *" : "메모";
+
+    /// <summary>프로그램을 끝낼 때 저장하지 않은 메모가 있으면 저장할지 묻는다.</summary>
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (!e.Cancel && !_memo.ConfirmSaveChanges())
+        {
+            e.Cancel = true;
+            tabControl.SelectedTab = _memoTab;
+        }
+        base.OnFormClosing(e);
     }
 
     // ───────────── 탐색기에서 파일 끌어다 놓기 ─────────────
@@ -148,6 +182,7 @@ public partial class MainForm : Form
     private void MainForm_Activated(object? sender, EventArgs e)
     {
         if (RecentKey(GetRecentInDisplayOrder()) != _recentShownKey) PopulateRecent();
+        _memo.ReloadIfChangedExternally();
     }
 
     /// <summary>
@@ -795,16 +830,21 @@ public partial class MainForm : Form
 
     private void tabControl_SelectedIndexChanged(object? sender, EventArgs e)
     {
-        lblStatus.Text = tabControl.SelectedTab?.Tag is ConversationView view ? view.StatusText : _allStatus;
+        lblStatus.Text = tabControl.SelectedTab?.Tag switch
+        {
+            ConversationView view => view.StatusText,
+            MemoView memo => memo.StatusText,
+            _ => _allStatus,
+        };
     }
 
     // ───────────── 탭 닫기 (× 버튼, 마우스 가운데 버튼) ─────────────
 
     private int _hoverCloseIndex = -1;
 
-    /// <summary>"전체 기록" 탭을 제외한 파일 탭만 닫을 수 있다.</summary>
+    /// <summary>"전체 기록"과 "메모" 탭을 제외한 파일 탭만 닫을 수 있다.</summary>
     private bool IsClosable(int index) =>
-        index >= 0 && index < tabControl.TabCount && tabControl.TabPages[index] != tabAll;
+        index >= 0 && index < tabControl.TabCount && tabControl.TabPages[index] is var page && page != tabAll && page != _memoTab;
 
     /// <summary>탭 머리글 오른쪽의 × 버튼 영역</summary>
     private Rectangle GetCloseRect(int index)
@@ -955,6 +995,7 @@ public partial class MainForm : Form
         {
             // 현재 보고 있는 탭을 다시 읽는다.
             if (tabControl.SelectedTab?.Tag is ConversationView view) view.LoadFile();
+            else if (tabControl.SelectedTab?.Tag is MemoView memo) memo.LoadFile();
             else LoadHistory();
             e.Handled = true;
         }
