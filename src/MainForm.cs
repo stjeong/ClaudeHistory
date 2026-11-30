@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace ClaudeHistory;
 
 public partial class MainForm : Form
@@ -20,6 +22,42 @@ public partial class MainForm : Form
         tabControl.Padding = new Point(LogicalToDeviceUnits(18), LogicalToDeviceUnits(4));
         CreateMemoTab();
         EnableFileDrop(this);
+    }
+
+    // ───────────── 최소 창 크기 ─────────────
+
+    /// <summary>창을 줄일 수 있는 최소 크기 (96 DPI 기준). 실제 크기는 창이 있는 모니터의 DPI 에 맞춰 키운다.</summary>
+    private static readonly Size MinimumLogicalSize = new(600, 400);
+
+    private const int WM_GETMINMAXINFO = 0x0024;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MINMAXINFO
+    {
+        public Point ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize, ptMaxTrackSize;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    /// <summary>
+    /// 최소 크기는 MinimumSize 대신 WM_GETMINMAXINFO 에서 정한다. MinimumSize 는 DPI 가 바뀔 때
+    /// WinForms 가 스스로 다시 배율을 적용해 여러 번 바뀌면 값이 어긋날 수 있지만, 여기서는 매번
+    /// 창의 현재 DPI 로 계산하므로 모니터를 오가도 항상 600x400 (논리 크기) 이 된다.
+    /// </summary>
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        if (m.Msg == WM_GETMINMAXINFO)
+        {
+            uint dpi = GetDpiForWindow(m.HWnd);
+            if (dpi == 0) dpi = (uint)DeviceDpi;
+            var info = Marshal.PtrToStructure<MINMAXINFO>(m.LParam);
+            info.ptMinTrackSize = new Point(
+                (int)Math.Round(MinimumLogicalSize.Width * dpi / 96.0),
+                (int)Math.Round(MinimumLogicalSize.Height * dpi / 96.0));
+            Marshal.StructureToPtr(info, m.LParam, fDeleteOld: false);
+        }
     }
 
     // ───────────── 메모 탭 ─────────────
