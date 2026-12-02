@@ -25,6 +25,9 @@ partial class MainForm
         mnuUpdate = new ToolStripMenuItem();
         mnuSep2 = new ToolStripSeparator();
         mnuExit = new ToolStripMenuItem();
+        mnuHelp = new ToolStripMenuItem();
+        mnuHelpSep1 = new ToolStripSeparator();
+        mnuAbout = new ToolStripMenuItem();
         openFileDialog = new OpenFileDialog();
         mainSplit = new SplitContainer();
         leftSplit = new SplitContainer();
@@ -84,12 +87,12 @@ partial class MainForm
         //
         // menuStrip
         //
-        menuStrip.Items.AddRange(new ToolStripItem[] { mnuFile });
+        menuStrip.Items.AddRange(new ToolStripItem[] { mnuFile, mnuHelp });
         menuStrip.Name = "menuStrip";
         //
         // mnuFile
         //
-        mnuFile.DropDownItems.AddRange(new ToolStripItem[] { mnuOpen, mnuSep1, mnuRunAtStartup, mnuUpdate, mnuSep2, mnuExit });
+        mnuFile.DropDownItems.AddRange(new ToolStripItem[] { mnuOpen, mnuSep1, mnuRunAtStartup, mnuSep2, mnuExit });
         mnuFile.Name = "mnuFile";
         mnuFile.DropDownOpening += mnuFile_DropDownOpening;
         //
@@ -109,6 +112,22 @@ partial class MainForm
         //
         mnuSep2.Name = "mnuSep2";
         mnuFile.Text = "파일(&F)";
+        //
+        // mnuHelp
+        //
+        mnuHelp.DropDownItems.AddRange(new ToolStripItem[] { mnuUpdate, mnuHelpSep1, mnuAbout });
+        mnuHelp.Name = "mnuHelp";
+        mnuHelp.Text = "도움말(&H)";
+        //
+        // mnuHelpSep1
+        //
+        mnuHelpSep1.Name = "mnuHelpSep1";
+        //
+        // mnuAbout
+        //
+        mnuAbout.Name = "mnuAbout";
+        mnuAbout.Text = "정보(&A)...";
+        mnuAbout.Click += mnuAbout_Click;
         //
         // mnuOpen
         //
@@ -490,6 +509,9 @@ partial class MainForm
     private ToolStripMenuItem mnuUpdate;
     private ToolStripSeparator mnuSep2;
     private ToolStripMenuItem mnuExit;
+    private ToolStripMenuItem mnuHelp;
+    private ToolStripSeparator mnuHelpSep1;
+    private ToolStripMenuItem mnuAbout;
     private OpenFileDialog openFileDialog;
     private SplitContainer mainSplit;
     private SplitContainer leftSplit;

@@ -81,7 +81,8 @@
 ### 그 밖의 기능
 
 - `F5`: 보고 있는 탭을 다시 읽습니다.
-- **최신 버전 업데이트** 메뉴: GitHub Releases에서 최신 버전을 확인하고, 동의하면 내려받아 설치합니다.
+- **도움말 > 정보** 메뉴: 프로그램 이름, 버전, .NET 런타임, GitHub 저장소 링크를 보여 줍니다.
+- **도움말 > 최신 버전 업데이트** 메뉴: GitHub Releases에서 최신 버전을 확인하고, 동의하면 내려받아 설치합니다.
   - zip으로 설치한 경우: 프로그램이 종료된 뒤 실행 폴더의 파일을 새 버전으로 바꾸고 다시 실행합니다. 실행 폴더에 쓸 수 없으면(Program Files 등) 릴리스 페이지를 열어 줍니다.
   - msix로 설치한 경우: 내려받은 msix를 앱 설치 관리자로 엽니다. 서명 인증서를 아직 신뢰하지 않으면 관리자 권한으로 등록할지 먼저 묻습니다.
 - **Run at startup** 메뉴: Windows에 로그인할 때 자동으로 실행합니다(`HKCU\...\Run`에 등록).
@@ -147,6 +148,7 @@ src/
   RecentFiles.cs          열었던 파일 목록 저장
   Updater.cs              GitHub Releases 확인, 내려받기, 설치
   UpdateForm.cs           업데이트 진행 창
+  AboutForm.cs            정보 대화상자
 build/Build-Release.ps1   zip, msix 생성 스크립트
 packaging/                msix 매니페스트 템플릿
 ```

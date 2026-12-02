@@ -889,6 +889,15 @@ public partial class MainForm : Form
 
     private void mnuExit_Click(object? sender, EventArgs e) => Close();
 
+    /// <summary>도움말 > 정보: 프로그램 정보 대화상자</summary>
+    private void mnuAbout_Click(object? sender, EventArgs e) =>
+        // 업데이트 메뉴와 같이, 메뉴 클릭 처리를 먼저 끝낸 뒤 모달 창을 띄운다.
+        BeginInvoke(() =>
+        {
+            using var dlg = new AboutForm();
+            dlg.ShowDialog(this);
+        });
+
     /// <summary>GitHub Releases 에서 최신 버전을 확인하고, 있으면 내려받아 설치한다 (설치를 시작하면 프로그램을 끝낸다).</summary>
     private void mnuUpdate_Click(object? sender, EventArgs e) =>
         // 메뉴 클릭 처리를 먼저 끝낸 뒤 창을 띄운다. 클릭 처리 안에서 모달 창을 띄우면
