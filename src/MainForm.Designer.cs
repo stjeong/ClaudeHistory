@@ -189,7 +189,7 @@ partial class MainForm
         lstSessions.ContextMenuStrip = mnuSessions;
         lstSessions.Dock = DockStyle.Fill;
         lstSessions.FullRowSelect = true;
-        lstSessions.HeaderStyle = ColumnHeaderStyle.Nonclickable;
+        lstSessions.HeaderStyle = ColumnHeaderStyle.Clickable;
         lstSessions.HideSelection = false;
         lstSessions.MultiSelect = false;
         lstSessions.Name = "lstSessions";
@@ -200,6 +200,7 @@ partial class MainForm
         lstSessions.ColumnWidthChanged += lstSessions_ColumnWidthChanged;
         lstSessions.SelectedIndexChanged += lstSessions_SelectedIndexChanged;
         lstSessions.ItemActivate += lstSessions_ItemActivate;
+        lstSessions.ColumnClick += lstSessions_ColumnClick;
         //
         // mnuSessions  (세션 목록 우클릭 메뉴)
         //

@@ -24,6 +24,47 @@ public partial class MainForm : Form
         EnableFileDrop(this);
     }
 
+    protected override async void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        if (IsDisposed) return;
+
+        string title = Text;
+        var currentVersion = Updater.CurrentVersion;
+        using var cancellation = new CancellationTokenSource();
+        using var timer = new PeriodicTimer(TimeSpan.FromDays(1));
+        void CancelCheck(object? sender, EventArgs args) => cancellation.Cancel();
+        Disposed += CancelCheck;
+        try
+        {
+            do
+            {
+                try
+                {
+                    var release = await Updater.GetLatestReleaseAsync(cancellation.Token);
+                    if (cancellation.IsCancellationRequested) return;
+
+                    Text = release.Version > currentVersion
+                        ? $"{title} — 최신 버전 v{Updater.FormatVersion(release.Version)} 사용 가능"
+                        : title;
+                }
+                catch (Exception ex) when (!cancellation.IsCancellationRequested)
+                {
+                    // 일시적으로 조회에 실패해도 표시를 유지하고 다음 주기에 다시 확인한다.
+                    System.Diagnostics.Debug.WriteLine(ex);
+                }
+            }
+            while (await timer.WaitForNextTickAsync(cancellation.Token));
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            Disposed -= CancelCheck;
+        }
+    }
+
     // ───────────── 최소 창 크기 ─────────────
 
     /// <summary>창을 줄일 수 있는 최소 크기 (96 DPI 기준). 실제 크기는 창이 있는 모니터의 DPI 에 맞춰 키운다.</summary>
@@ -378,8 +419,10 @@ public partial class MainForm : Form
         OpenConversationFile(path);
     }
 
-    private void LoadHistory()
+    /// <param name="resetSessionSort">true 면 세션 목록의 정렬을 풀고 기본 순서(최근 세션이 위)로 보여준다 (F5).</param>
+    private void LoadHistory(bool resetSessionSort = false)
     {
+        if (resetSessionSort) ResetSessionSort();
         if (!File.Exists(_path))
         {
             _entries = new();
@@ -407,6 +450,82 @@ public partial class MainForm : Form
 
     // ───────────── 왼쪽 아래: 세션 목록 ─────────────
 
+    /// <summary>세션 목록을 정렬한 칼럼 (0: project, 1: sessionId). -1 이면 정렬하지 않은 기본 순서 (최근 세션이 위).</summary>
+    private int _sessionSortColumn = -1;
+    private bool _sessionSortAscending = true;
+
+    /// <summary>
+    /// 칼럼 머리글을 누르면 그 칼럼으로 오름차순 정렬하고, 같은 칼럼을 다시 누르면 내림차순으로 바꾼다.
+    /// F5 (새로고침) 를 누르면 정렬하지 않은 기본 순서로 돌아간다.
+    /// </summary>
+    private void lstSessions_ColumnClick(object? sender, ColumnClickEventArgs e)
+    {
+        if (_sessionSortColumn == e.Column) _sessionSortAscending = !_sessionSortAscending;
+        else (_sessionSortColumn, _sessionSortAscending) = (e.Column, true);
+
+        lstSessions.ListViewItemSorter = new SessionComparer(_sessionSortColumn, _sessionSortAscending);   // 설정하면 바로 정렬된다
+        UpdateSessionSortArrows();
+        if (lstSessions.SelectedItems.Count > 0) lstSessions.SelectedItems[0].EnsureVisible();
+    }
+
+    /// <summary>세션 목록 정렬을 풀어, 다음에 채울 때 기본 순서로 보이게 한다.</summary>
+    private void ResetSessionSort() => _sessionSortColumn = -1;
+
+    /// <summary>문자열 비교 (대소문자 무시). 값이 같으면 다른 칼럼으로 비교해 순서가 항상 같게 한다.</summary>
+    private sealed class SessionComparer(int column, bool ascending) : System.Collections.IComparer
+    {
+        public int Compare(object? x, object? y)
+        {
+            var a = (ListViewItem)x!;
+            var b = (ListViewItem)y!;
+            int r = string.Compare(a.SubItems[column].Text, b.SubItems[column].Text, StringComparison.CurrentCultureIgnoreCase);
+            if (r == 0) r = string.Compare(a.SubItems[1 - column].Text, b.SubItems[1 - column].Text, StringComparison.CurrentCultureIgnoreCase);
+            return ascending ? r : -r;
+        }
+    }
+
+    // 칼럼 머리글의 정렬 화살표 (▲/▼) 표시
+    private const int LVM_GETHEADER = 0x101F;
+    private const int HDM_GETITEMW = 0x120B;
+    private const int HDM_SETITEMW = 0x120C;
+    private const int HDI_FORMAT = 0x0004;
+    private const int HDF_SORTDOWN = 0x0200;
+    private const int HDF_SORTUP = 0x0400;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct HDITEM
+    {
+        public int mask, cxy;
+        public IntPtr pszText, hbm;
+        public int cchTextMax, fmt;
+        public IntPtr lParam;
+        public int iImage, iOrder;
+        public uint type;
+        public IntPtr pvFilter;
+        public uint state;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, ref HDITEM lParam);
+
+    private void UpdateSessionSortArrows()
+    {
+        if (!lstSessions.IsHandleCreated) return;
+        var header = SendMessage(lstSessions.Handle, LVM_GETHEADER, IntPtr.Zero, IntPtr.Zero);
+        if (header == IntPtr.Zero) return;
+        for (int i = 0; i < lstSessions.Columns.Count; i++)
+        {
+            var item = new HDITEM { mask = HDI_FORMAT };
+            SendMessage(header, HDM_GETITEMW, i, ref item);
+            item.fmt &= ~(HDF_SORTUP | HDF_SORTDOWN);
+            if (i == _sessionSortColumn) item.fmt |= _sessionSortAscending ? HDF_SORTUP : HDF_SORTDOWN;
+            SendMessage(header, HDM_SETITEMW, i, ref item);
+        }
+    }
+
     /// <summary>
     /// history.jsonl 의 sessionId 를 중복 없이 보여준다. 세션마다 가장 최근 질문의 timestamp 를 기준으로
     /// 최근 세션이 위로 오게 정렬하고, project 는 그 최근 질문의 것을 쓴다. (검색 필터와는 무관)
@@ -428,6 +547,8 @@ public partial class MainForm : Form
         lstSessions.BeginUpdate();
         try
         {
+            // 정렬기를 떼고 채워야 기본 순서(최근 세션이 위)로 들어간다. 정렬 중이면 다 채운 뒤 다시 정렬한다.
+            lstSessions.ListViewItemSorter = null;
             lstSessions.Items.Clear();
             foreach (var s in sessions)
             {
@@ -441,11 +562,15 @@ public partial class MainForm : Form
                 item.SubItems.Add(s.Id);
                 lstSessions.Items.Add(item);
             }
+            if (_sessionSortColumn >= 0)
+                lstSessions.ListViewItemSorter = new SessionComparer(_sessionSortColumn, _sessionSortAscending);
         }
         finally
         {
             lstSessions.EndUpdate();
         }
+        UpdateSessionSortArrows();
+        if (lstSessions.SelectedItems.Count > 0) lstSessions.SelectedItems[0].EnsureVisible();
         lblSessions.Text = $"세션 목록 ({sessions.Count})";
         _sessionsColumnsUserSized = false;   // 목록을 새로 채울 때는 다시 내용에 맞춘다
         FitSessionColumns();
@@ -1031,10 +1156,12 @@ public partial class MainForm : Form
     {
         if (e.KeyCode == Keys.F5)
         {
-            // 현재 보고 있는 탭을 다시 읽는다.
-            if (tabControl.SelectedTab?.Tag is ConversationView view) view.LoadFile();
+            // 세션 목록에 포커스가 있으면 세션 목록을, 아니면 현재 보고 있는 탭을 다시 읽는다.
+            // history.jsonl 을 다시 읽을 때는 세션 목록의 정렬도 풀어 기본 순서(최근 세션이 위)로 보여준다.
+            if (lstSessions.ContainsFocus) LoadHistory(resetSessionSort: true);
+            else if (tabControl.SelectedTab?.Tag is ConversationView view) view.LoadFile();
             else if (tabControl.SelectedTab?.Tag is MemoView memo) memo.LoadFile();
-            else LoadHistory();
+            else LoadHistory(resetSessionSort: true);
             e.Handled = true;
         }
     }
