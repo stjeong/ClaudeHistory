@@ -55,6 +55,10 @@ partial class MainForm
         btnCheckAll = new Button();
         btnUncheckAll = new Button();
         btnDelete = new Button();
+        lblSearchTarget = new Label();
+        chkSearchTime = new CheckBox();
+        chkSearchProject = new CheckBox();
+        chkSearchDisplay = new CheckBox();
         btnDeleteCommands = new Button();
         splitContainer = new SplitContainer();
         listView = new ListView();
@@ -330,6 +334,12 @@ partial class MainForm
         topPanel.Controls.Add(btnUncheckAll);
         topPanel.Controls.Add(btnDelete);
         topPanel.Controls.Add(btnDeleteCommands);
+        topPanel.Controls.Add(lblSearchTarget);
+        topPanel.Controls.Add(chkSearchTime);
+        topPanel.Controls.Add(chkSearchProject);
+        topPanel.Controls.Add(chkSearchDisplay);
+        // 검색 대상 체크박스는 검색 상자 아래 줄에 놓는다.
+        topPanel.SetFlowBreak(btnDeleteCommands, true);
         topPanel.Dock = DockStyle.Top;
         topPanel.Padding = new Padding(6);
         topPanel.Name = "topPanel";
@@ -391,6 +401,37 @@ partial class MainForm
         btnDeleteCommands.Name = "btnDeleteCommands";
         btnDeleteCommands.Text = "명령어 기록 모두 삭제";
         btnDeleteCommands.Click += btnDeleteCommands_Click;
+        //
+        // lblSearchTarget
+        //
+        lblSearchTarget.AutoSize = true;
+        lblSearchTarget.Margin = new Padding(3, 6, 3, 3);
+        lblSearchTarget.Name = "lblSearchTarget";
+        lblSearchTarget.Text = "검색 대상:";
+        //
+        // chkSearchTime
+        //
+        chkSearchTime.AutoSize = true;
+        chkSearchTime.Margin = new Padding(3, 4, 6, 3);
+        chkSearchTime.Name = "chkSearchTime";
+        chkSearchTime.Text = "시간";
+        chkSearchTime.CheckedChanged += chkSearchColumn_CheckedChanged;
+        //
+        // chkSearchProject
+        //
+        chkSearchProject.AutoSize = true;
+        chkSearchProject.Margin = new Padding(3, 4, 6, 3);
+        chkSearchProject.Name = "chkSearchProject";
+        chkSearchProject.Text = "프로젝트";
+        chkSearchProject.CheckedChanged += chkSearchColumn_CheckedChanged;
+        //
+        // chkSearchDisplay
+        //
+        chkSearchDisplay.AutoSize = true;
+        chkSearchDisplay.Margin = new Padding(3, 4, 6, 3);
+        chkSearchDisplay.Name = "chkSearchDisplay";
+        chkSearchDisplay.Text = "질문";
+        chkSearchDisplay.CheckedChanged += chkSearchColumn_CheckedChanged;
         //
         // splitContainer
         //
@@ -539,6 +580,10 @@ partial class MainForm
     private Button btnCheckAll;
     private Button btnUncheckAll;
     private Button btnDelete;
+    private Label lblSearchTarget;
+    private CheckBox chkSearchTime;
+    private CheckBox chkSearchProject;
+    private CheckBox chkSearchDisplay;
     private Button btnDeleteCommands;
     private SplitContainer splitContainer;
     private ListView listView;

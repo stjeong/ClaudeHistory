@@ -22,6 +22,65 @@ public partial class MainForm : Form
         tabControl.Padding = new Point(LogicalToDeviceUnits(18), LogicalToDeviceUnits(4));
         CreateMemoTab();
         EnableFileDrop(this);
+        LoadSearchColumns();
+    }
+
+    // ───────────── 전체 기록: 검색 대상 칼럼 ─────────────
+
+    /// <summary>검색 대상 칼럼 선택을 기억하는 파일. 체크된 칼럼 이름(time, project, display)을 한 줄에 하나씩 적는다.</summary>
+    private static readonly string SearchColumnsStore = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClaudeHistory", "search-columns.txt");
+
+    private bool _loadingSearchColumns;
+
+    private (CheckBox Box, string Key)[] SearchColumnBoxes =>
+        new[] { (chkSearchTime, "time"), (chkSearchProject, "project"), (chkSearchDisplay, "display") };
+
+    /// <summary>저장해 둔 선택을 체크박스에 반영한다. 저장한 적이 없으면 프로젝트와 질문을 검색한다.</summary>
+    private void LoadSearchColumns()
+    {
+        HashSet<string> keys = new(StringComparer.OrdinalIgnoreCase) { "project", "display" };
+        try
+        {
+            if (File.Exists(SearchColumnsStore))
+                keys = new(File.ReadAllLines(SearchColumnsStore).Select(l => l.Trim()).Where(l => l.Length > 0),
+                           StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 못 읽으면 기본값을 쓴다.
+        }
+
+        _loadingSearchColumns = true;
+        try
+        {
+            foreach (var (box, key) in SearchColumnBoxes) box.Checked = keys.Contains(key);
+        }
+        finally
+        {
+            _loadingSearchColumns = false;
+        }
+    }
+
+    private void SaveSearchColumns()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(SearchColumnsStore)!);
+            var keys = SearchColumnBoxes.Where(x => x.Box.Checked).Select(x => x.Key);
+            File.WriteAllText(SearchColumnsStore, string.Join(Environment.NewLine, keys), new System.Text.UTF8Encoding(false));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 저장 실패는 무시 (다음 실행 때 기본값으로 시작할 뿐)
+        }
+    }
+
+    private void chkSearchColumn_CheckedChanged(object? sender, EventArgs e)
+    {
+        if (_loadingSearchColumns) return;
+        SaveSearchColumns();
+        if (txtSearch.Text.Trim().Length > 0) Populate();
     }
 
     protected override async void OnShown(EventArgs e)
@@ -278,9 +337,10 @@ public partial class MainForm : Form
     }
 
     /// <summary>
-    /// 파일 탭의 제목: "[폴더명] 월-일".
+    /// 파일 탭의 제목: "[폴더명] 월-일", 이름에 컴퓨터 이름이 있으면 "[폴더명] 컴퓨터 월-일".
     /// 예) c:\temp\mkey\.claude.conv.2026-11-25.txt → "[mkey] 11-25",
-    ///     같은 날짜의 다음 번호 파일(.claude.conv.2026-11-25-2.txt) → "[mkey] 11-25 (2)".
+    ///     같은 날짜의 다음 번호 파일(.claude.conv.2026-11-25-2.txt) → "[mkey] 11-25 (2)",
+    ///     .claude.conv.KEVIN10.2026-11-25.txt → "[mkey] KEVIN10 11-25".
     /// 이름에 날짜가 없는 파일은 "[폴더명] 파일명".
     /// </summary>
     internal static string FileTabTitle(string path)
@@ -289,9 +349,10 @@ public partial class MainForm : Form
         var m = ConvFileName.Match(Path.GetFileName(path));
         if (!m.Success) return display;
         var folderPart = display[..(display.IndexOf("] ", StringComparison.Ordinal) + 1)];
-        var date = m.Groups[1].Value;            // yyyy-MM-dd
-        var part = m.Groups[2].Success ? $" ({m.Groups[2].Value})" : "";
-        return $"{folderPart} {date[5..]}{part}";
+        var date = m.Groups["date"].Value;       // yyyy-MM-dd
+        var machine = m.Groups["machine"].Success ? $" {m.Groups["machine"].Value}" : "";
+        var part = m.Groups["part"].Success ? $" ({m.Groups["part"].Value})" : "";
+        return $"{folderPart}{machine} {date[5..]}{part}";
     }
 
     /// <summary>"파일" 칼럼은 내용에 맞추고, "폴더" 칼럼이 남은 폭을 차지하게 한다.</summary>
@@ -604,9 +665,11 @@ public partial class MainForm : Form
         OpenConversationFile(file);
     }
 
-    // conv-logger 가 만드는 이름: .claude.conv.2026-11-25.txt, 크기가 커지면 .claude.conv.2026-11-25-2.txt, -3 ...
+    // conv-logger 가 만드는 이름: .claude.conv.[컴퓨터 이름].2026-11-25.txt, 크기가 커지면 ...2026-11-25-2.txt, -3 ...
+    // 컴퓨터 이름이 없는 예전 형식(.claude.conv.2026-11-25.txt)도 받는다.
     private static readonly System.Text.RegularExpressions.Regex ConvFileName =
-        new(@"^\.claude\.conv\.(\d{4}-\d{2}-\d{2})(?:-(\d+))?\.txt$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        new(@"^\.claude\.conv\.(?:(?<machine>[^.]+)\.)?(?<date>\d{4}-\d{2}-\d{2})(?:-(?<part>\d+))?\.txt$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     /// <summary>
     /// 디렉터리의 .claude.conv.*.txt 중 가장 최신 파일. 파일 이름의 날짜(같은 날짜면 뒤 번호)가 기준이고,
@@ -621,10 +684,10 @@ public partial class MainForm : Form
                 {
                     var m = ConvFileName.Match(Path.GetFileName(path));
                     var modified = File.GetLastWriteTime(path);
-                    var date = m.Success && DateTime.TryParseExact(m.Groups[1].Value, "yyyy-MM-dd",
+                    var date = m.Success && DateTime.TryParseExact(m.Groups["date"].Value, "yyyy-MM-dd",
                         System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d)
                         ? d : modified.Date;
-                    int part = m.Success && m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : 1;
+                    int part = m.Success && m.Groups["part"].Success ? int.Parse(m.Groups["part"].Value) : 1;
                     return (path, date, part, modified);
                 })
                 .OrderByDescending(x => x.date)
@@ -798,6 +861,7 @@ public partial class MainForm : Form
     private void Populate()
     {
         var filter = txtSearch.Text.Trim();
+        bool searchTime = chkSearchTime.Checked, searchProject = chkSearchProject.Checked, searchDisplay = chkSearchDisplay.Checked;
         _populating = true;
         listView.BeginUpdate();
         try
@@ -806,16 +870,19 @@ public partial class MainForm : Form
             var items = new List<ListViewItem>();
             foreach (var en in _entries)
             {
+                var time = en.Time?.ToString("yyyy-MM-dd HH:mm:ss") ?? "";
+                // 체크된 칼럼 중 하나라도 검색어를 포함하면 보여 준다 (아무 칼럼도 체크하지 않으면 아무것도 맞지 않는다).
                 if (filter.Length > 0 &&
-                    !en.Display.Contains(filter, StringComparison.OrdinalIgnoreCase) &&
-                    !en.Project.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                    !(searchTime && time.Contains(filter, StringComparison.OrdinalIgnoreCase)) &&
+                    !(searchProject && en.Project.Contains(filter, StringComparison.OrdinalIgnoreCase)) &&
+                    !(searchDisplay && en.Display.Contains(filter, StringComparison.OrdinalIgnoreCase)))
                     continue;
 
                 var display = en.Display.Replace("\r", " ").Replace("\n", " ");
                 if (display.Length > 500) display = display[..500] + "…";
                 if (en.PastedCount > 0) display += $"  [붙여넣기 {en.PastedCount}개]";
 
-                var item = new ListViewItem(en.Time?.ToString("yyyy-MM-dd HH:mm:ss") ?? "")
+                var item = new ListViewItem(time)
                 {
                     Tag = en,
                     Checked = _checked.Contains(en),
