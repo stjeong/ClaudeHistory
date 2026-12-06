@@ -41,6 +41,8 @@ partial class MainForm
         colSessionId = new ColumnHeader();
         pnlRecentHeader = new Panel();
         btnRecentFolder = new Button();
+        chkRecentDeleteFile = new CheckBox();
+        btnRecentDelete = new Button();
         lblRecent = new Label();
         lstRecent = new ListView();
         colRecentName = new ColumnHeader();
@@ -247,9 +249,12 @@ partial class MainForm
         colSessionId.Text = "sessionId";
         colSessionId.Width = 260;
         //
-        // pnlRecentHeader  ("열었던 파일" 제목 + 디렉터리 버튼)
+        // pnlRecentHeader  ("열었던 파일" 제목 + 파일 삭제 체크박스 + 삭제 버튼 + 디렉터리 버튼)
+        // 도킹은 Controls 의 뒤쪽부터 처리되므로, 오른쪽 끝(디렉터리)에 놓일 것을 맨 뒤에 추가한다.
         //
         pnlRecentHeader.Controls.Add(lblRecent);
+        pnlRecentHeader.Controls.Add(chkRecentDeleteFile);
+        pnlRecentHeader.Controls.Add(btnRecentDelete);
         pnlRecentHeader.Controls.Add(btnRecentFolder);
         pnlRecentHeader.Dock = DockStyle.Top;
         pnlRecentHeader.Name = "pnlRecentHeader";
@@ -272,6 +277,23 @@ partial class MainForm
         btnRecentFolder.Name = "btnRecentFolder";
         btnRecentFolder.Text = "디렉터리";
         btnRecentFolder.Click += btnRecentFolder_Click;
+        //
+        // chkRecentDeleteFile
+        //
+        chkRecentDeleteFile.AutoSize = true;
+        chkRecentDeleteFile.Dock = DockStyle.Right;
+        chkRecentDeleteFile.Name = "chkRecentDeleteFile";
+        chkRecentDeleteFile.Padding = new Padding(0, 0, 4, 0);
+        chkRecentDeleteFile.Text = "파일 삭제";
+        //
+        // btnRecentDelete
+        //
+        btnRecentDelete.AutoSize = true;
+        btnRecentDelete.Dock = DockStyle.Right;
+        btnRecentDelete.Enabled = false;
+        btnRecentDelete.Name = "btnRecentDelete";
+        btnRecentDelete.Text = "삭제";
+        btnRecentDelete.Click += btnRecentDelete_Click;
         //
         // lstRecent
         //
@@ -566,6 +588,8 @@ partial class MainForm
     private ColumnHeader colSessionId;
     private Panel pnlRecentHeader;
     private Button btnRecentFolder;
+    private CheckBox chkRecentDeleteFile;
+    private Button btnRecentDelete;
     private Label lblRecent;
     private ListView lstRecent;
     private ColumnHeader colRecentName;

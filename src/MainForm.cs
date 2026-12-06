@@ -235,10 +235,14 @@ public partial class MainForm : Form
 
     private void MainForm_Load(object? sender, EventArgs e)
     {
-        // 왼쪽 목록 폭 (DPI 반영, 허용 범위 안으로 보정)
+        // 왼쪽 목록 폭 (DPI 반영, 허용 범위 안으로 보정).
+        // "열었던 파일" 머리글의 제목, 파일 삭제 체크박스, 삭제·디렉터리 버튼이 모두 보이는 폭 이상으로 한다.
+        int headerWidth = pnlRecentHeader.Padding.Horizontal + lblRecent.Padding.Horizontal
+            + TextRenderer.MeasureText(lblRecent.Text, lblRecent.Font).Width + LogicalToDeviceUnits(12)
+            + chkRecentDeleteFile.Width + btnRecentDelete.Width + btnRecentFolder.Width;
         int max = mainSplit.Width - mainSplit.Panel2MinSize - mainSplit.SplitterWidth;
         if (max > mainSplit.Panel1MinSize)
-            mainSplit.SplitterDistance = Math.Clamp(LogicalToDeviceUnits(260), mainSplit.Panel1MinSize, max);
+            mainSplit.SplitterDistance = Math.Clamp(Math.Max(LogicalToDeviceUnits(260), headerWidth), mainSplit.Panel1MinSize, max);
 
         // 왼쪽 위(열었던 파일)와 아래(세션 목록)를 절반씩. 창 크기가 바뀌면 비율대로 함께 늘어난다.
         int leftMax = leftSplit.Height - leftSplit.Panel2MinSize - leftSplit.SplitterWidth;
@@ -372,10 +376,25 @@ public partial class MainForm : Form
     {
         if (e.KeyCode != Keys.Delete) return;
         e.Handled = true;
+        DeleteSelectedRecent(deleteFile: true);
+    }
+
+    /// <summary>"삭제" 버튼: 선택한 항목을 목록에서 지운다. "파일 삭제"가 체크돼 있으면 파일도 (확인 후) 휴지통으로 보낸다.</summary>
+    private void btnRecentDelete_Click(object? sender, EventArgs e) =>
+        DeleteSelectedRecent(chkRecentDeleteFile.Checked);
+
+    /// <summary>
+    /// 선택한 항목을 "열었던 파일" 목록에서 지운다.
+    /// deleteFile 이면 파일도 확인을 받은 뒤 휴지통으로 보내고, 열려 있는 탭도 닫는다.
+    /// 목록에서만 지울 때는 파일과 탭을 그대로 둔다.
+    /// </summary>
+    private void DeleteSelectedRecent(bool deleteFile)
+    {
         if (lstRecent.SelectedItems.Count == 0 || lstRecent.SelectedItems[0].Tag is not string path) return;
         int index = lstRecent.SelectedIndices[0];
+        bool fileDeleted = false;
 
-        if (File.Exists(path))
+        if (deleteFile && File.Exists(path))
         {
             var answer = MessageBox.Show(this,
                 $"이 파일을 삭제할까요?\n{path}\n\n(파일은 휴지통으로 이동하며, 열려 있는 탭도 닫힙니다.)",
@@ -392,11 +411,15 @@ public partial class MainForm : Form
                 MessageBox.Show(this, $"파일을 삭제하지 못했습니다.\n{ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
+            fileDeleted = true;
         }
         // 파일이 이미 없으면 묻지 않고 목록에서만 지운다.
 
-        var tab = FindFileTab(path);
-        if (tab != null) CloseTab(tabControl.TabPages.IndexOf(tab));
+        if (deleteFile)
+        {
+            var tab = FindFileTab(path);
+            if (tab != null) CloseTab(tabControl.TabPages.IndexOf(tab));
+        }
 
         _recent.Remove(path);
         PopulateRecent();
@@ -408,11 +431,14 @@ public partial class MainForm : Form
             lstRecent.Items[idx].Focused = true;
             lstRecent.EnsureVisible(idx);
         }
-        lblStatus.Text = $"삭제했습니다 (휴지통): {path}";
+        lblStatus.Text = fileDeleted
+            ? $"삭제했습니다 (휴지통): {path}"
+            : $"목록에서 지웠습니다: {path}";
     }
 
-    /// <summary>"디렉터리" 버튼은 목록에서 항목이 선택됐을 때만 누를 수 있다.</summary>
-    private void UpdateRecentButtons() => btnRecentFolder.Enabled = lstRecent.SelectedItems.Count > 0;
+    /// <summary>"삭제", "디렉터리" 버튼은 목록에서 항목이 선택됐을 때만 누를 수 있다.</summary>
+    private void UpdateRecentButtons() =>
+        btnRecentDelete.Enabled = btnRecentFolder.Enabled = lstRecent.SelectedItems.Count > 0;
 
     /// <summary>선택된 파일의 디렉터리를 탐색기로 연다 (파일이 있으면 그 파일을 선택한 상태로).</summary>
     private void btnRecentFolder_Click(object? sender, EventArgs e)
