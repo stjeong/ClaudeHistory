@@ -37,6 +37,8 @@ partial class MainForm
         lstSessions = new ListView();
         mnuSessions = new ContextMenuStrip();
         mnuSessionOpenFolder = new ToolStripMenuItem();
+        mnuTabs = new ContextMenuStrip();
+        mnuCloseAllTabs = new ToolStripMenuItem();
         colSessionProject = new ColumnHeader();
         colSessionId = new ColumnHeader();
         pnlRecentHeader = new Panel();
@@ -238,6 +240,17 @@ partial class MainForm
         mnuSessionOpenFolder.Name = "mnuSessionOpenFolder";
         mnuSessionOpenFolder.Text = "디렉터리 열기";
         mnuSessionOpenFolder.Click += mnuSessionOpenFolder_Click;
+        //
+        // mnuTabs  (탭 머리글 우클릭 메뉴)
+        //
+        mnuTabs.Items.AddRange(new ToolStripItem[] { mnuCloseAllTabs });
+        mnuTabs.Name = "mnuTabs";
+        //
+        // mnuCloseAllTabs
+        //
+        mnuCloseAllTabs.Name = "mnuCloseAllTabs";
+        mnuCloseAllTabs.Text = "Close all tabs";
+        mnuCloseAllTabs.Click += mnuCloseAllTabs_Click;
         //
         // colSessionProject
         //
@@ -584,6 +597,8 @@ partial class MainForm
     private ListView lstSessions;
     private ContextMenuStrip mnuSessions;
     private ToolStripMenuItem mnuSessionOpenFolder;
+    private ContextMenuStrip mnuTabs;
+    private ToolStripMenuItem mnuCloseAllTabs;
     private ColumnHeader colSessionProject;
     private ColumnHeader colSessionId;
     private Panel pnlRecentHeader;

@@ -1179,10 +1179,25 @@ public partial class MainForm : Form
         if (IsClosable(index)) tabControl.Invalidate(tabControl.GetTabRect(index));
     }
 
-    /// <summary>× 버튼을 왼쪽 클릭하거나, 탭을 가운데 버튼으로 클릭하면 닫는다.</summary>
+    /// <summary>
+    /// × 버튼을 왼쪽 클릭하거나, 탭을 가운데 버튼으로 클릭하면 닫는다.
+    /// 탭 머리글을 오른쪽 클릭하면 탭 메뉴(Close all tabs)를 띄운다.
+    /// </summary>
     private void tabControl_MouseUp(object? sender, MouseEventArgs e)
     {
-        if (e.Button == MouseButtons.Left)
+        if (e.Button == MouseButtons.Right)
+        {
+            for (int i = 0; i < tabControl.TabCount; i++)
+            {
+                if (tabControl.GetTabRect(i).Contains(e.Location))
+                {
+                    mnuCloseAllTabs.Enabled = Enumerable.Range(0, tabControl.TabCount).Any(IsClosable);
+                    mnuTabs.Show(tabControl, e.Location);
+                    return;
+                }
+            }
+        }
+        else if (e.Button == MouseButtons.Left)
         {
             int i = HitTestClose(e.Location);
             if (i >= 0) CloseTab(i);
@@ -1198,6 +1213,15 @@ public partial class MainForm : Form
                 }
             }
         }
+    }
+
+    /// <summary>탭 메뉴 > Close all tabs: "전체 기록"과 "메모"를 뺀 모든 탭을 닫는다.</summary>
+    private void mnuCloseAllTabs_Click(object? sender, EventArgs e)
+    {
+        // 닫을 탭을 보고 있었다면 먼저 "전체 기록"으로 옮겨, 닫는 동안 다른 탭으로 차례로 옮겨 가지 않게 한다.
+        if (IsClosable(tabControl.SelectedIndex)) tabControl.SelectedTab = tabAll;
+        for (int i = tabControl.TabCount - 1; i >= 0; i--)
+            if (IsClosable(i)) CloseTab(i);
     }
 
     private void CloseTab(int index)
