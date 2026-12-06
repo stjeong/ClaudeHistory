@@ -371,12 +371,12 @@ public partial class MainForm : Form
 
     private void lstRecent_Resize(object? sender, EventArgs e) => FitRecentColumns();
 
-    /// <summary>Del 키: 선택한 파일을 (확인 후) 휴지통으로 삭제하고, 열려 있는 탭도 닫는다.</summary>
+    /// <summary>Del 키: "삭제" 버튼과 같다 ("파일 삭제" 체크 여부에 따라 목록에서만, 또는 파일까지 지운다).</summary>
     private void lstRecent_KeyDown(object? sender, KeyEventArgs e)
     {
         if (e.KeyCode != Keys.Delete) return;
         e.Handled = true;
-        DeleteSelectedRecent(deleteFile: true);
+        DeleteSelectedRecent(chkRecentDeleteFile.Checked);
     }
 
     /// <summary>"삭제" 버튼: 선택한 항목을 목록에서 지운다. "파일 삭제"가 체크돼 있으면 파일도 (확인 후) 휴지통으로 보낸다.</summary>
