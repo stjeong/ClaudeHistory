@@ -440,12 +440,15 @@ public partial class MainForm : Form
     private void UpdateRecentButtons() =>
         btnRecentDelete.Enabled = btnRecentFolder.Enabled = lstRecent.SelectedItems.Count > 0;
 
-    /// <summary>선택된 파일의 디렉터리를 탐색기로 연다 (파일이 있으면 그 파일을 선택한 상태로).</summary>
+    /// <summary>
+    /// 선택된 파일의 디렉터리를 연다. TinyExplorer 가 "시작" 메뉴에 등록돼 있으면 "texp [디렉터리]",
+    /// 아니면 탐색기로 연다 (파일이 있으면 그 파일을 선택한 상태로).
+    /// </summary>
     private void btnRecentFolder_Click(object? sender, EventArgs e)
     {
         if (lstRecent.SelectedItems.Count == 0 || lstRecent.SelectedItems[0].Tag is not string path) return;
 
-        var start = BuildExplorerStartInfo(path);
+        var start = FolderOpener.ForFile(path);
         if (start == null)
         {
             MessageBox.Show(this, $"디렉터리를 찾을 수 없습니다.\n{Path.GetDirectoryName(path)}",
@@ -454,26 +457,12 @@ public partial class MainForm : Form
         }
         try
         {
-            System.Diagnostics.Process.Start(start);
+            System.Diagnostics.Process.Start(start)?.Dispose();
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"탐색기를 열지 못했습니다.\n{ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, $"디렉터리를 열지 못했습니다.\n{ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
-    }
-
-    /// <summary>
-    /// 탐색기 실행 정보. 파일이 있으면 "/select," 로 그 파일을 선택한 채 폴더를 열고,
-    /// 파일은 없고 폴더만 있으면 폴더를 연다. 둘 다 없으면 null.
-    /// </summary>
-    internal static System.Diagnostics.ProcessStartInfo? BuildExplorerStartInfo(string path)
-    {
-        string? args = null;
-        if (File.Exists(path))
-            args = $"/select,\"{path}\"";
-        else if (Path.GetDirectoryName(path) is { } dir && Directory.Exists(dir))
-            args = $"\"{dir}\"";
-        return args == null ? null : new System.Diagnostics.ProcessStartInfo("explorer.exe", args) { UseShellExecute = true };
     }
 
     /// <summary>항목을 선택했을 때 그 파일의 탭이 이미 열려 있으면 그 탭을 활성화한다 (다시 읽지는 않음).</summary>
@@ -747,7 +736,10 @@ public partial class MainForm : Form
         e.Cancel = SelectedSession() == null;
     }
 
-    /// <summary>우클릭 메뉴 "디렉터리 열기": 선택한 세션의 project 디렉터리를 탐색기로 연다.</summary>
+    /// <summary>
+    /// 우클릭 메뉴 "디렉터리 열기": 선택한 세션의 project 디렉터리를 연다.
+    /// TinyExplorer 가 "시작" 메뉴에 등록돼 있으면 "texp [디렉터리]", 아니면 탐색기로 연다.
+    /// </summary>
     private void mnuSessionOpenFolder_Click(object? sender, EventArgs e)
     {
         if (SelectedSession() is not { } s) return;
@@ -758,19 +750,12 @@ public partial class MainForm : Form
         }
         try
         {
-            System.Diagnostics.Process.Start(BuildOpenFolderStartInfo(s.Project));
+            System.Diagnostics.Process.Start(FolderOpener.ForDirectory(s.Project))?.Dispose();
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"탐색기를 열지 못했습니다.\n{ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, $"디렉터리를 열지 못했습니다.\n{ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
-    }
-
-    /// <summary>폴더를 탐색기로 여는 실행 정보 (루트 "C:\" 처럼 끝에 \ 가 있으면 따옴표가 이스케이프되지 않게 \ 를 하나 더 붙인다)</summary>
-    internal static System.Diagnostics.ProcessStartInfo BuildOpenFolderStartInfo(string dir)
-    {
-        var arg = dir.EndsWith('\\') ? dir + "\\" : dir;
-        return new("explorer.exe", $"\"{arg}\"") { UseShellExecute = true };
     }
 
     /// <summary>"세션 열기" 버튼은 세션이 선택됐을 때만 누를 수 있다.</summary>

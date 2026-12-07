@@ -9,7 +9,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>ClaudeHistory</AssemblyName>
     <RootNamespace>ClaudeHistory</RootNamespace>
-    <Version>1.0.12</Version>
+    <Version>1.0.13</Version>
     <!-- 실행 파일 아이콘 (탐색기, 작업 표시줄 고정) -->
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
