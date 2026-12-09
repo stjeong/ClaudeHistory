@@ -344,7 +344,8 @@ public partial class MainForm : Form
     /// 파일 탭의 제목: "[폴더명] 월-일", 이름에 컴퓨터 이름이 있으면 "[폴더명] 컴퓨터 월-일".
     /// 예) c:\temp\mkey\.claude.conv.2026-11-25.txt → "[mkey] 11-25",
     ///     같은 날짜의 다음 번호 파일(.claude.conv.2026-11-25-2.txt) → "[mkey] 11-25 (2)",
-    ///     .claude.conv.KEVIN10.2026-11-25.txt → "[mkey] KEVIN10 11-25".
+    ///     .claude.conv.KEVIN10.2026-11-25.txt → "[mkey] KEVIN10 11-25",
+    ///     병합한 파일 .claude.conv.KEVIN10.2026-11-25~2026-12-03.txt → "[mkey] KEVIN10 11-25~12-03".
     /// 이름에 날짜가 없는 파일은 "[폴더명] 파일명".
     /// </summary>
     internal static string FileTabTitle(string path)
@@ -355,8 +356,9 @@ public partial class MainForm : Form
         var folderPart = display[..(display.IndexOf("] ", StringComparison.Ordinal) + 1)];
         var date = m.Groups["date"].Value;       // yyyy-MM-dd
         var machine = m.Groups["machine"].Success ? $" {m.Groups["machine"].Value}" : "";
+        var end = m.Groups["end"].Success ? $"~{m.Groups["end"].Value[5..]}" : "";
         var part = m.Groups["part"].Success ? $" ({m.Groups["part"].Value})" : "";
-        return $"{folderPart}{machine} {date[5..]}{part}";
+        return $"{folderPart}{machine} {date[5..]}{end}{part}";
     }
 
     /// <summary>"파일" 칼럼은 내용에 맞추고, "폴더" 칼럼이 남은 폭을 차지하게 한다.</summary>
@@ -384,45 +386,59 @@ public partial class MainForm : Form
         DeleteSelectedRecent(chkRecentDeleteFile.Checked);
 
     /// <summary>
-    /// 선택한 항목을 "열었던 파일" 목록에서 지운다.
+    /// 선택한 항목(여러 개일 수 있다)을 "열었던 파일" 목록에서 지운다.
     /// deleteFile 이면 파일도 확인을 받은 뒤 휴지통으로 보내고, 열려 있는 탭도 닫는다.
     /// 목록에서만 지울 때는 파일과 탭을 그대로 둔다.
     /// </summary>
     private void DeleteSelectedRecent(bool deleteFile)
     {
-        if (lstRecent.SelectedItems.Count == 0 || lstRecent.SelectedItems[0].Tag is not string path) return;
+        var paths = lstRecent.SelectedItems.Cast<ListViewItem>().Select(i => i.Tag as string).OfType<string>().ToList();
+        if (paths.Count == 0) return;
         int index = lstRecent.SelectedIndices[0];
-        bool fileDeleted = false;
+        int filesDeleted = 0;
 
-        if (deleteFile && File.Exists(path))
+        // 파일이 이미 없으면 묻지 않고 목록에서만 지운다.
+        var existing = deleteFile ? paths.Where(File.Exists).ToList() : [];
+        if (existing.Count > 0)
         {
+            var list = existing.Count == 1 ? existing[0] : $"{existing.Count}개 파일\n" + string.Join("\n", existing.Take(10)) +
+                (existing.Count > 10 ? $"\n... 외 {existing.Count - 10}개" : "");
             var answer = MessageBox.Show(this,
-                $"이 파일을 삭제할까요?\n{path}\n\n(파일은 휴지통으로 이동하며, 열려 있는 탭도 닫힙니다.)",
+                $"{(existing.Count == 1 ? "이 파일을" : "이 파일들을")} 삭제할까요?\n{list}\n\n(파일은 휴지통으로 이동하며, 열려 있는 탭도 닫힙니다.)",
                 "파일 삭제", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
             if (answer != DialogResult.Yes) return;
-            try
-            {
-                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path,
-                    Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
-                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, $"파일을 삭제하지 못했습니다.\n{ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-            fileDeleted = true;
         }
-        // 파일이 이미 없으면 묻지 않고 목록에서만 지운다.
 
-        if (deleteFile)
+        var removed = new List<string>();
+        foreach (var path in paths)
         {
-            var tab = FindFileTab(path);
-            if (tab != null) CloseTab(tabControl.TabPages.IndexOf(tab));
+            if (existing.Contains(path))
+            {
+                try
+                {
+                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path,
+                        Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                        Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                    filesDeleted++;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, $"파일을 삭제하지 못했습니다.\n{path}\n{ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    continue;   // 지우지 못한 파일은 목록에 남긴다
+                }
+            }
+            if (deleteFile)
+            {
+                var tab = FindFileTab(path);
+                if (tab != null) CloseTab(tabControl.TabPages.IndexOf(tab));
+            }
+            _recent.Remove(path);
+            removed.Add(path);
         }
+        if (removed.Count == 0) return;
 
-        _recent.Remove(path);
         PopulateRecent();
+        lstRecent.SelectedItems.Clear();
         if (lstRecent.Items.Count > 0)
         {
             // 삭제한 위치의 다음 항목을 선택해 연속 삭제가 편하도록
@@ -431,9 +447,10 @@ public partial class MainForm : Form
             lstRecent.Items[idx].Focused = true;
             lstRecent.EnsureVisible(idx);
         }
-        lblStatus.Text = fileDeleted
-            ? $"삭제했습니다 (휴지통): {path}"
-            : $"목록에서 지웠습니다: {path}";
+        var what = removed.Count == 1 ? removed[0] : $"{removed.Count}개";
+        lblStatus.Text = filesDeleted > 0
+            ? $"삭제했습니다 (휴지통): {what}"
+            : $"목록에서 지웠습니다: {what}";
     }
 
     /// <summary>"삭제", "디렉터리" 버튼은 목록에서 항목이 선택됐을 때만 누를 수 있다.</summary>
@@ -463,6 +480,128 @@ public partial class MainForm : Form
         {
             MessageBox.Show(this, $"디렉터리를 열지 못했습니다.\n{ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    /// <summary>
+    /// 우클릭 메뉴. 오른쪽 클릭한 항목이 선택돼 있지 않으면 그 항목만 선택한다.
+    /// "병합"은 같은 디렉터리에 있는 파일을 2개 이상 선택했을 때만 보이고, 보일 메뉴가 없으면 메뉴를 띄우지 않는다.
+    /// </summary>
+    private void mnuRecent_Opening(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        var hit = lstRecent.HitTest(lstRecent.PointToClient(Cursor.Position)).Item;
+        if (hit != null && !hit.Selected)
+        {
+            lstRecent.SelectedItems.Clear();
+            hit.Selected = true;
+            hit.Focused = true;
+        }
+        mnuRecentMerge.Visible = MergeCandidates() != null;
+        e.Cancel = !mnuRecent.Items.Cast<ToolStripItem>().Any(i => i.Available);
+    }
+
+    /// <summary>선택한 항목이 2개 이상이고 모두 같은 디렉터리의 파일이면 그 경로들(목록 순서), 아니면 null.</summary>
+    private List<string>? MergeCandidates()
+    {
+        var paths = lstRecent.SelectedItems.Cast<ListViewItem>().Select(i => i.Tag as string).OfType<string>().ToList();
+        if (paths.Count < 2) return null;
+        var dir = Path.GetDirectoryName(paths[0]);
+        return paths.All(p => string.Equals(Path.GetDirectoryName(p), dir, StringComparison.OrdinalIgnoreCase)) ? paths : null;
+    }
+
+    /// <summary>
+    /// 선택한 파일들의 질문/답변 기록을 시간 순으로 합쳐 같은 디렉터리에
+    /// ".claude.conv.[컴퓨터 이름].[시작 날짜]~[끝 날짜].txt" 로 저장하고 탭으로 연다.
+    /// 저장한 뒤 원본 파일은 휴지통으로 보내고 "열었던 파일" 목록과 탭에서도 뺀다.
+    /// 컴퓨터 이름은 원본 파일 이름들의 컴퓨터 이름이 모두 같으면 그것을, 아니면 이 PC 의 이름을 쓴다.
+    /// </summary>
+    private void mnuRecentMerge_Click(object? sender, EventArgs e)
+    {
+        if (MergeCandidates() is not { } paths) return;
+        var missing = paths.Where(p => !File.Exists(p)).ToList();
+        if (missing.Count > 0)
+        {
+            MessageBox.Show(this, "파일을 찾을 수 없습니다.\n" + string.Join("\n", missing), "병합",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        string text; int count; DateTime? first, last;
+        try
+        {
+            (text, count, first, last) = ConversationFile.Merge(paths);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"파일을 읽지 못했습니다.\n{ex.Message}", "병합", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+        if (count == 0 || first is null || last is null)
+        {
+            MessageBox.Show(this, "선택한 파일에 병합할 질문/답변 기록이 없습니다.", "병합", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        var machines = paths.Select(p => ConvFileName.Match(Path.GetFileName(p)))
+            .Select(m => m.Success && m.Groups["machine"].Success ? m.Groups["machine"].Value : "")
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var machine = machines.Count == 1 && machines[0].Length > 0 ? machines[0] : CurrentMachineName();
+        var dir = Path.GetDirectoryName(paths[0])!;
+        var target = Path.Combine(dir, $".claude.conv.{machine}.{first:yyyy-MM-dd}~{last:yyyy-MM-dd}.txt");
+
+        if (File.Exists(target))
+        {
+            var answer = MessageBox.Show(this, $"같은 이름의 파일이 이미 있습니다. 덮어쓸까요?\n{target}", "병합",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes) return;
+        }
+        try
+        {
+            var tmp = target + ".tmp";
+            File.WriteAllText(tmp, text, new System.Text.UTF8Encoding(false));
+            File.Move(tmp, target, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"병합한 파일을 저장하지 못했습니다.\n{ex.Message}", "병합", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+
+        // 원본 파일은 휴지통으로 보내고, 목록과 탭에서도 뺀다 (병합한 파일과 이름이 같아 덮어쓴 원본은 남긴다).
+        int deleted = 0;
+        var failed = new List<string>();
+        foreach (var path in paths)
+        {
+            if (string.Equals(Path.GetFullPath(path), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase)) continue;
+            try
+            {
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path,
+                    Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                deleted++;
+            }
+            catch (Exception ex)
+            {
+                failed.Add($"{path}\n  {ex.Message}");
+                continue;
+            }
+            var tab = FindFileTab(path);
+            if (tab != null) CloseTab(tabControl.TabPages.IndexOf(tab));
+            _recent.Remove(path);
+        }
+
+        OpenConversationFile(target);   // 목록도 새로 채운다
+        lblStatus.Text = $"{paths.Count}개 파일의 기록 {count}개를 병합하고 원본 {deleted}개를 휴지통으로 보냈습니다: {target}";
+        if (failed.Count > 0)
+            MessageBox.Show(this, "병합은 끝났지만 다음 원본 파일을 삭제하지 못했습니다.\n\n" + string.Join("\n", failed), "병합",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    }
+
+    /// <summary>파일 이름에 넣을 이 PC 의 이름 (conv-logger 와 같은 규칙: 쓸 수 없는 문자와 '.' 은 '_').</summary>
+    private static string CurrentMachineName()
+    {
+        var raw = (Environment.GetEnvironmentVariable("COMPUTERNAME") ?? Environment.MachineName).Trim();
+        var safe = System.Text.RegularExpressions.Regex.Replace(raw, @"[\\/:*?""<>|.\s]", "_");
+        return safe.Length > 0 ? safe : "unknown";
     }
 
     /// <summary>항목을 선택했을 때 그 파일의 탭이 이미 열려 있으면 그 탭을 활성화한다 (다시 읽지는 않음).</summary>
@@ -604,11 +743,12 @@ public partial class MainForm : Form
 
     /// <summary>
     /// history.jsonl 의 sessionId 를 중복 없이 보여준다. 세션마다 가장 최근 질문의 timestamp 를 기준으로
-    /// 최근 세션이 위로 오게 정렬하고, project 는 그 최근 질문의 것을 쓴다. (검색 필터와는 무관)
+    /// 최근 세션이 위로 오게 정렬하고, project 는 그 최근 질문의 것을 쓴다.
+    /// "전체 기록" 탭의 검색과는 무관하고, 세션 목록의 검색 상자(project, sessionId)로만 거른다.
     /// </summary>
     private void PopulateSessions()
     {
-        var sessions = _entries
+        var all = _entries
             .Where(x => x.SessionId.Length > 0)
             .GroupBy(x => x.SessionId)
             .Select(g =>
@@ -618,6 +758,11 @@ public partial class MainForm : Form
             })
             .OrderByDescending(s => s.Last ?? DateTime.MinValue)
             .ToList();
+        var query = txtSessionSearch.Text.Trim();
+        var sessions = query.Length == 0
+            ? all
+            : all.Where(s => s.Project.Contains(query, StringComparison.OrdinalIgnoreCase)
+                          || s.Id.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
 
         var selectedId = SelectedSession()?.Id;
         lstSessions.BeginUpdate();
@@ -647,10 +792,29 @@ public partial class MainForm : Form
         }
         UpdateSessionSortArrows();
         if (lstSessions.SelectedItems.Count > 0) lstSessions.SelectedItems[0].EnsureVisible();
-        lblSessions.Text = $"세션 목록 ({sessions.Count})";
+        lblSessions.Text = query.Length == 0 ? $"세션 목록 ({all.Count})" : $"세션 목록 ({sessions.Count}/{all.Count})";
         _sessionsColumnsUserSized = false;   // 목록을 새로 채울 때는 다시 내용에 맞춘다
         FitSessionColumns();
         btnOpenSession.Enabled = lstSessions.SelectedItems.Count > 0;
+    }
+
+    private void txtSessionSearch_TextChanged(object? sender, EventArgs e) => PopulateSessions();
+
+    /// <summary>검색 상자에서 Esc 는 검색어를 지우고, ↓ 는 목록으로 옮겨 간다.</summary>
+    private void txtSessionSearch_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyCode == Keys.Escape && txtSessionSearch.TextLength > 0)
+        {
+            txtSessionSearch.Clear();
+            e.Handled = e.SuppressKeyPress = true;
+        }
+        else if (e.KeyCode == Keys.Down && lstSessions.Items.Count > 0)
+        {
+            lstSessions.Focus();
+            if (lstSessions.SelectedItems.Count == 0) lstSessions.Items[0].Selected = true;
+            (lstSessions.FocusedItem ?? lstSessions.SelectedItems[0]).Focused = true;
+            e.Handled = e.SuppressKeyPress = true;
+        }
     }
 
     private sealed record SessionInfo(string Id, string Project);
@@ -682,16 +846,24 @@ public partial class MainForm : Form
 
     // conv-logger 가 만드는 이름: .claude.conv.[컴퓨터 이름].2026-11-25.txt, 크기가 커지면 ...2026-11-25-2.txt, -3 ...
     // 컴퓨터 이름이 없는 예전 형식(.claude.conv.2026-11-25.txt)도 받는다.
+    // "병합"으로 만든 파일은 날짜 대신 기간이 들어간다: .claude.conv.[컴퓨터 이름].2026-11-25~2026-12-03.txt
     private static readonly System.Text.RegularExpressions.Regex ConvFileName =
-        new(@"^\.claude\.conv\.(?:(?<machine>[^.]+)\.)?(?<date>\d{4}-\d{2}-\d{2})(?:-(?<part>\d+))?\.txt$",
+        new(@"^\.claude\.conv\.(?:(?<machine>[^.]+)\.)?(?<date>\d{4}-\d{2}-\d{2})(?:~(?<end>\d{4}-\d{2}-\d{2}))?(?:-(?<part>\d+))?\.txt$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     /// <summary>
     /// 디렉터리의 .claude.conv.*.txt 중 가장 최신 파일. 파일 이름의 날짜(같은 날짜면 뒤 번호)가 기준이고,
     /// 이름에서 날짜를 읽을 수 없는 파일은 수정한 날짜를 쓴다. 없으면 null.
     /// </summary>
-    internal static string? FindLatestConvFile(string dir)
+    internal static string? FindLatestConvFile(string dir) => ListConvFiles(dir).FirstOrDefault();
+
+    /// <summary>
+    /// 디렉터리의 .claude.conv.*.txt 파일을 최신 것부터(날짜, 같은 날짜면 나눈 번호, 수정 시각 순) 돌려준다.
+    /// 디렉터리가 없거나 읽을 수 없으면 빈 목록.
+    /// </summary>
+    internal static List<string> ListConvFiles(string dir)
     {
+        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return [];
         try
         {
             return Directory.EnumerateFiles(dir, ".claude.conv.*.txt")
@@ -709,11 +881,11 @@ public partial class MainForm : Form
                 .ThenByDescending(x => x.part)
                 .ThenByDescending(x => x.modified)
                 .Select(x => x.path)
-                .FirstOrDefault();
+                .ToList();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return null;
+            return [];
         }
     }
 
@@ -734,6 +906,32 @@ public partial class MainForm : Form
             hit.Focused = true;
         }
         e.Cancel = SelectedSession() == null;
+        if (!e.Cancel) FillSessionLogsMenu(SelectedSession()!);
+    }
+
+    /// <summary>"로그 보기" 하위 메뉴를 세션의 project 디렉터리에 있는 .claude.conv.*.txt 파일(최신 것부터)로 채운다.</summary>
+    private void FillSessionLogsMenu(SessionInfo s)
+    {
+        foreach (ToolStripItem old in mnuSessionLogs.DropDownItems) old.Dispose();
+        mnuSessionLogs.DropDownItems.Clear();
+        mnuSessionLogs.DropDown.ShowItemToolTips = true;   // 항목에 마우스를 올리면 전체 경로를 보여 준다
+        var files = ListConvFiles(s.Project);
+        if (files.Count == 0)
+        {
+            mnuSessionLogs.DropDownItems.Add(new ToolStripMenuItem("(로그 파일 없음)") { Enabled = false });
+            return;
+        }
+        foreach (var file in files)
+        {
+            var item = new ToolStripMenuItem(Path.GetFileName(file).Replace("&", "&&")) { Tag = file, ToolTipText = file };
+            item.Click += mnuSessionLogFile_Click;
+            mnuSessionLogs.DropDownItems.Add(item);
+        }
+    }
+
+    private void mnuSessionLogFile_Click(object? sender, EventArgs e)
+    {
+        if (sender is ToolStripItem { Tag: string file }) OpenConversationFile(file);
     }
 
     /// <summary>

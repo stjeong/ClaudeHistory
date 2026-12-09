@@ -96,6 +96,42 @@ public static class ConversationFile
         return removed;
     }
 
+    /// <summary>
+    /// 여러 대화 기록 파일의 항목(질문/답변)을 시간 순으로 합친 텍스트를 만든다.
+    /// 시간이 같으면 paths 순서, 같은 파일 안에서는 원래 순서를 지킨다.
+    /// 원본 텍스트가 같은 항목(이미 병합한 파일을 다시 병합한 경우 등)은 한 번만 넣고, 첫 구분자 이전의 내용은 버린다.
+    /// 시간을 읽을 수 없는 항목은 같은 파일에서 바로 앞 항목의 시간을 따른다.
+    /// </summary>
+    /// <returns>합친 텍스트, 항목 수, 첫 항목과 마지막 항목의 시간 (항목이 없으면 null)</returns>
+    public static (string Text, int Count, DateTime? First, DateTime? Last) Merge(IReadOnlyList<string> paths)
+    {
+        var items = new List<(DateTime Time, int File, int Index, string Raw)>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int f = 0; f < paths.Count; f++)
+        {
+            var (text, _) = ReadText(paths[f]);
+            DateTime previous = DateTime.MinValue;
+            var blocks = SplitBlocks(text).Blocks;
+            for (int i = 0; i < blocks.Count; i++)
+            {
+                // 각 항목은 빈 줄 하나로 끝나게 맞춘다 (파일의 마지막 항목은 끝 줄바꿈이 없을 수 있다).
+                var raw = blocks[i].Raw.TrimEnd('\r', '\n') + (blocks[i].Raw.Contains("\r\n") ? "\r\n\r\n" : "\n\n");
+                if (!seen.Add(raw.Replace("\r\n", "\n"))) continue;
+                var time = ParseTime(blocks[i].Header.Groups[1].Value) ?? previous;
+                previous = time;
+                items.Add((time, f, i, raw));
+            }
+        }
+
+        var ordered = items.OrderBy(x => x.Time).ThenBy(x => x.File).ThenBy(x => x.Index).ToList();
+        var sb = new StringBuilder();
+        foreach (var x in ordered) sb.Append(x.Raw);
+        var known = ordered.Where(x => x.Time != DateTime.MinValue).ToList();
+        return (sb.ToString(), ordered.Count,
+            known.Count > 0 ? known[0].Time : null,
+            known.Count > 0 ? known[^1].Time : null);
+    }
+
     private sealed record Block(string Raw, Match Header);
 
     /// <summary>구분자 줄을 기준으로 원본 텍스트를 나눈다. 각 블록은 구분자 줄부터 다음 구분자 직전까지.</summary>

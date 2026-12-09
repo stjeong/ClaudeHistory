@@ -34,11 +34,16 @@ partial class MainForm
         pnlSessionHeader = new Panel();
         btnOpenSession = new Button();
         lblSessions = new Label();
+        pnlSessionSearch = new Panel();
+        txtSessionSearch = new TextBox();
         lstSessions = new ListView();
         mnuSessions = new ContextMenuStrip();
         mnuSessionOpenFolder = new ToolStripMenuItem();
         mnuSessionCopyCommand = new ToolStripMenuItem();
+        mnuSessionLogs = new ToolStripMenuItem();
         mnuTabs = new ContextMenuStrip();
+        mnuRecent = new ContextMenuStrip();
+        mnuRecentMerge = new ToolStripMenuItem();
         mnuCloseAllTabs = new ToolStripMenuItem();
         colSessionProject = new ColumnHeader();
         colSessionId = new ColumnHeader();
@@ -81,6 +86,7 @@ partial class MainForm
         leftSplit.Panel2.SuspendLayout();
         leftSplit.SuspendLayout();
         pnlSessionHeader.SuspendLayout();
+        pnlSessionSearch.SuspendLayout();
         pnlRecentHeader.SuspendLayout();
         mainSplit.Panel2.SuspendLayout();
         mainSplit.SuspendLayout();
@@ -180,6 +186,7 @@ partial class MainForm
         leftSplit.Panel1.Controls.Add(pnlRecentHeader);
         leftSplit.Panel1MinSize = 80;
         leftSplit.Panel2.Controls.Add(lstSessions);
+        leftSplit.Panel2.Controls.Add(pnlSessionSearch);
         leftSplit.Panel2.Controls.Add(pnlSessionHeader);
         leftSplit.Panel2MinSize = 80;
         leftSplit.Size = new Size(260, 592);
@@ -211,6 +218,23 @@ partial class MainForm
         btnOpenSession.Text = "세션 열기";
         btnOpenSession.Click += btnOpenSession_Click;
         //
+        // pnlSessionSearch  (세션 목록 검색 상자)
+        //
+        pnlSessionSearch.AutoSize = true;
+        pnlSessionSearch.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        pnlSessionSearch.Controls.Add(txtSessionSearch);
+        pnlSessionSearch.Dock = DockStyle.Top;
+        pnlSessionSearch.Name = "pnlSessionSearch";
+        pnlSessionSearch.Padding = new Padding(2, 0, 2, 4);
+        //
+        // txtSessionSearch
+        //
+        txtSessionSearch.Dock = DockStyle.Top;
+        txtSessionSearch.Name = "txtSessionSearch";
+        txtSessionSearch.PlaceholderText = "검색 (project, sessionId)";
+        txtSessionSearch.TextChanged += txtSessionSearch_TextChanged;
+        txtSessionSearch.KeyDown += txtSessionSearch_KeyDown;
+        //
         // lstSessions
         //
         lstSessions.Columns.AddRange(new ColumnHeader[] { colSessionProject, colSessionId });
@@ -232,7 +256,7 @@ partial class MainForm
         //
         // mnuSessions  (세션 목록 우클릭 메뉴)
         //
-        mnuSessions.Items.AddRange(new ToolStripItem[] { mnuSessionOpenFolder, mnuSessionCopyCommand });
+        mnuSessions.Items.AddRange(new ToolStripItem[] { mnuSessionOpenFolder, mnuSessionCopyCommand, mnuSessionLogs });
         mnuSessions.Name = "mnuSessions";
         mnuSessions.Opening += mnuSessions_Opening;
         //
@@ -247,6 +271,23 @@ partial class MainForm
         mnuSessionCopyCommand.Name = "mnuSessionCopyCommand";
         mnuSessionCopyCommand.Text = "세션 명령어 복사";
         mnuSessionCopyCommand.Click += mnuSessionCopyCommand_Click;
+        //
+        // mnuSessionLogs  (하위 메뉴는 메뉴를 열 때 project 디렉터리의 로그 파일로 채운다)
+        //
+        mnuSessionLogs.Name = "mnuSessionLogs";
+        mnuSessionLogs.Text = "로그 보기";
+        //
+        // mnuRecent  (열었던 파일 우클릭 메뉴)
+        //
+        mnuRecent.Items.AddRange(new ToolStripItem[] { mnuRecentMerge });
+        mnuRecent.Name = "mnuRecent";
+        mnuRecent.Opening += mnuRecent_Opening;
+        //
+        // mnuRecentMerge  (같은 디렉터리의 파일을 2개 이상 선택했을 때만 보인다)
+        //
+        mnuRecentMerge.Name = "mnuRecentMerge";
+        mnuRecentMerge.Text = "병합";
+        mnuRecentMerge.Click += mnuRecentMerge_Click;
         //
         // mnuTabs  (탭 머리글 우클릭 메뉴)
         //
@@ -322,7 +363,8 @@ partial class MainForm
         lstRecent.FullRowSelect = true;
         lstRecent.HeaderStyle = ColumnHeaderStyle.Nonclickable;
         lstRecent.HideSelection = false;
-        lstRecent.MultiSelect = false;
+        lstRecent.ContextMenuStrip = mnuRecent;
+        lstRecent.MultiSelect = true;
         lstRecent.Name = "lstRecent";
         lstRecent.ShowItemToolTips = true;
         lstRecent.UseCompatibleStateImageBehavior = false;
@@ -558,6 +600,8 @@ partial class MainForm
         pnlRecentHeader.PerformLayout();
         pnlSessionHeader.ResumeLayout(false);
         pnlSessionHeader.PerformLayout();
+        pnlSessionSearch.ResumeLayout(false);
+        pnlSessionSearch.PerformLayout();
         leftSplit.Panel1.ResumeLayout(false);
         leftSplit.Panel2.ResumeLayout(false);
         ((System.ComponentModel.ISupportInitialize)leftSplit).EndInit();
@@ -601,11 +645,16 @@ partial class MainForm
     private Panel pnlSessionHeader;
     private Button btnOpenSession;
     private Label lblSessions;
+    private Panel pnlSessionSearch;
+    private TextBox txtSessionSearch;
     private ListView lstSessions;
     private ContextMenuStrip mnuSessions;
     private ToolStripMenuItem mnuSessionOpenFolder;
     private ToolStripMenuItem mnuSessionCopyCommand;
+    private ToolStripMenuItem mnuSessionLogs;
     private ContextMenuStrip mnuTabs;
+    private ContextMenuStrip mnuRecent;
+    private ToolStripMenuItem mnuRecentMerge;
     private ToolStripMenuItem mnuCloseAllTabs;
     private ColumnHeader colSessionProject;
     private ColumnHeader colSessionId;
