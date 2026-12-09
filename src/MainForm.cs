@@ -758,6 +758,23 @@ public partial class MainForm : Form
         }
     }
 
+    /// <summary>우클릭 메뉴 "세션 명령어 복사": "claude --resume &lt;sessionId&gt;" 를 클립보드에 복사한다.</summary>
+    private void mnuSessionCopyCommand_Click(object? sender, EventArgs e)
+    {
+        if (SelectedSession() is not { } s) return;
+        var command = $"claude --resume {s.Id}";
+        try
+        {
+            // 다른 프로그램이 클립보드를 잡고 있으면 잠깐 기다리며 몇 번 다시 시도한다.
+            Clipboard.SetDataObject(command, copy: true, retryTimes: 5, retryDelay: 100);
+            lblStatus.Text = $"클립보드에 복사했습니다: {command}";
+        }
+        catch (System.Runtime.InteropServices.ExternalException ex)
+        {
+            MessageBox.Show(this, $"클립보드에 복사하지 못했습니다.\n{ex.Message}", "세션 명령어 복사", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
     /// <summary>"세션 열기" 버튼은 세션이 선택됐을 때만 누를 수 있다.</summary>
     private void lstSessions_SelectedIndexChanged(object? sender, EventArgs e) =>
         btnOpenSession.Enabled = lstSessions.SelectedItems.Count > 0;
