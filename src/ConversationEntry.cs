@@ -59,7 +59,7 @@ public static class ConversationFile
     /// <summary>
     /// 선택된 항목들을 파일에서 삭제한다. conv-logger 가 그 사이 항목을 추가했을 수 있으므로
     /// 파일을 다시 읽은 뒤 원본 텍스트가 정확히 일치하는 항목만 제거하고, 나머지 내용은 그대로 둔다.
-    /// 삭제 전 .bak 백업을 만들고, 원래 인코딩(BOM 포함)과 줄바꿈을 유지한다.
+    /// "변경 시 .bak 백업" 옵션이 켜져 있으면 삭제 전 .bak 백업을 만든다. 원래 인코딩(BOM 포함)과 줄바꿈을 유지한다.
     /// </summary>
     /// <returns>실제로 삭제된 항목 수</returns>
     public static int Delete(string path, IEnumerable<ConversationEntry> entries)
@@ -89,7 +89,7 @@ public static class ConversationFile
         }
         if (removed == 0) return 0;
 
-        File.Copy(path, path + ".bak", overwrite: true);
+        AppOptions.BackupIfEnabled(path);
         var tmp = path + ".tmp";
         File.WriteAllText(tmp, sb.ToString(), encoding);
         File.Move(tmp, path, overwrite: true);

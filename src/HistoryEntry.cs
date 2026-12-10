@@ -77,7 +77,8 @@ public static class HistoryFile
 
     /// <summary>
     /// 선택된 항목들을 파일에서 삭제한다. 다른 Claude Code 세션이 그 사이 줄을 추가했을 수 있으므로
-    /// 파일을 다시 읽은 뒤 원본 줄이 일치하는 것만 제거한다. 삭제 전 .bak 백업을 만든다.
+    /// 파일을 다시 읽은 뒤 원본 줄이 일치하는 것만 제거한다.
+    /// "변경 시 .bak 백업" 옵션이 켜져 있으면 삭제 전 .bak 백업을 만든다.
     /// </summary>
     /// <returns>실제로 삭제된 줄 수</returns>
     public static int Delete(string path, IEnumerable<HistoryEntry> entries)
@@ -104,7 +105,7 @@ public static class HistoryFile
         }
         if (removed == 0) return 0;
 
-        File.Copy(path, path + ".bak", overwrite: true);
+        AppOptions.BackupIfEnabled(path);
 
         var sb = new StringBuilder();
         foreach (var l in kept) sb.Append(l).Append('\n');

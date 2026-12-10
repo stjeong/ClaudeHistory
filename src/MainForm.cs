@@ -373,12 +373,39 @@ public partial class MainForm : Form
 
     private void lstRecent_Resize(object? sender, EventArgs e) => FitRecentColumns();
 
-    /// <summary>Del 키: "삭제" 버튼과 같다 ("파일 삭제" 체크 여부에 따라 목록에서만, 또는 파일까지 지운다).</summary>
+    /// <summary>
+    /// Del 키: "삭제" 버튼과 같다 ("파일 삭제" 체크 여부에 따라 목록에서만, 또는 파일까지 지운다).
+    /// Ctrl+A: 모든 항목을 선택한다.
+    /// </summary>
     private void lstRecent_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.KeyCode != Keys.Delete) return;
-        e.Handled = true;
-        DeleteSelectedRecent(chkRecentDeleteFile.Checked);
+        if (e.KeyCode == Keys.Delete)
+        {
+            e.Handled = true;
+            DeleteSelectedRecent(chkRecentDeleteFile.Checked);
+        }
+        else if (e.Control && e.KeyCode == Keys.A)
+        {
+            e.Handled = e.SuppressKeyPress = true;
+            SelectAllRecent();
+        }
+    }
+
+    /// <summary>"열었던 파일" 목록의 모든 항목을 선택한다. 선택하는 동안 탭이 이리저리 바뀌지 않게 한다.</summary>
+    private void SelectAllRecent()
+    {
+        _populatingRecent = true;
+        lstRecent.BeginUpdate();
+        try
+        {
+            foreach (ListViewItem item in lstRecent.Items) item.Selected = true;
+        }
+        finally
+        {
+            lstRecent.EndUpdate();
+            _populatingRecent = false;
+        }
+        UpdateRecentButtons();
     }
 
     /// <summary>"삭제" 버튼: 선택한 항목을 목록에서 지운다. "파일 삭제"가 체크돼 있으면 파일도 (확인 후) 휴지통으로 보낸다.</summary>
@@ -516,7 +543,15 @@ public partial class MainForm : Form
     /// </summary>
     private void mnuRecentMerge_Click(object? sender, EventArgs e)
     {
-        if (MergeCandidates() is not { } paths) return;
+        if (MergeCandidates() is { } paths) MergeConvFiles(paths);
+    }
+
+    /// <summary>
+    /// 같은 디렉터리에 있는 대화 기록 파일들을 시간 순으로 합쳐 저장하고 탭으로 연 뒤, 원본은 휴지통으로 보낸다.
+    /// ("열었던 파일"의 "병합"과 "세션 목록"의 "로그 병합"이 함께 쓴다.)
+    /// </summary>
+    private void MergeConvFiles(List<string> paths)
+    {
         var missing = paths.Where(p => !File.Exists(p)).ToList();
         if (missing.Count > 0)
         {
@@ -906,14 +941,22 @@ public partial class MainForm : Form
             hit.Focused = true;
         }
         e.Cancel = SelectedSession() == null;
-        if (!e.Cancel) FillSessionLogsMenu(SelectedSession()!);
+        if (!e.Cancel)
+        {
+            var s = SelectedSession()!;
+            FillSessionLogsMenu(s);
+            // 병합은 로그 파일이 2개 이상일 때만 의미가 있다.
+            mnuSessionMergeLogs.Enabled = ListConvFiles(s.Project).Count >= 2;
+        }
     }
 
     /// <summary>"로그 보기" 하위 메뉴를 세션의 project 디렉터리에 있는 .claude.conv.*.txt 파일(최신 것부터)로 채운다.</summary>
     private void FillSessionLogsMenu(SessionInfo s)
     {
-        foreach (ToolStripItem old in mnuSessionLogs.DropDownItems) old.Dispose();
+        // Dispose 하면 항목이 컬렉션에서 빠지므로 배열로 복사한 뒤 지운다.
+        var old = mnuSessionLogs.DropDownItems.Cast<ToolStripItem>().ToArray();
         mnuSessionLogs.DropDownItems.Clear();
+        foreach (var item in old) item.Dispose();
         mnuSessionLogs.DropDown.ShowItemToolTips = true;   // 항목에 마우스를 올리면 전체 경로를 보여 준다
         var files = ListConvFiles(s.Project);
         if (files.Count == 0)
@@ -927,6 +970,29 @@ public partial class MainForm : Form
             item.Click += mnuSessionLogFile_Click;
             mnuSessionLogs.DropDownItems.Add(item);
         }
+    }
+
+    /// <summary>
+    /// "로그 병합": 세션의 project 디렉터리에 있는 모든 .claude.conv.*.txt 를 "열었던 파일"의 "병합"과 같이 합친다.
+    /// 원본이 모두 휴지통으로 가므로 먼저 확인을 받는다.
+    /// </summary>
+    private void mnuSessionMergeLogs_Click(object? sender, EventArgs e)
+    {
+        if (SelectedSession() is not { } s) return;
+        var files = ListConvFiles(s.Project);
+        if (files.Count < 2)
+        {
+            MessageBox.Show(this, $"병합할 로그 파일이 2개 이상 있어야 합니다.\n{s.Project}", "로그 병합",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        var names = string.Join("\n", files.Take(15).Select(Path.GetFileName)) +
+            (files.Count > 15 ? $"\n... 외 {files.Count - 15}개" : "");
+        var answer = MessageBox.Show(this,
+            $"{s.Project}\n디렉터리의 로그 파일 {files.Count}개를 하나로 병합할까요?\n\n{names}\n\n(병합한 뒤 원본 파일은 휴지통으로 이동합니다.)",
+            "로그 병합", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1);
+        if (answer != DialogResult.Yes) return;
+        MergeConvFiles(files);
     }
 
     private void mnuSessionLogFile_Click(object? sender, EventArgs e)
@@ -1225,8 +1291,21 @@ public partial class MainForm : Form
     }
 
     /// <summary>메뉴를 열 때마다 레지스트리의 실제 상태로 체크 표시를 맞춘다.</summary>
-    private void mnuFile_DropDownOpening(object? sender, EventArgs e) =>
+    private void mnuFile_DropDownOpening(object? sender, EventArgs e)
+    {
         mnuRunAtStartup.Checked = IsRunAtStartupEnabled();
+        mnuBackupOnChange.Checked = AppOptions.BackupOnChange;
+    }
+
+    /// <summary>"변경 시 .bak 백업" 옵션: 파일에서 항목을 삭제하기 전에 원본을 "[파일].bak" 으로 남길지 (기본값 꺼짐).</summary>
+    private void mnuBackupOnChange_Click(object? sender, EventArgs e)
+    {
+        AppOptions.BackupOnChange = !AppOptions.BackupOnChange;
+        mnuBackupOnChange.Checked = AppOptions.BackupOnChange;
+        lblStatus.Text = AppOptions.BackupOnChange
+            ? "파일을 바꾸기 전에 원본을 .bak 으로 백업합니다."
+            : "파일을 바꿀 때 .bak 백업을 만들지 않습니다.";
+    }
 
     private void mnuRunAtStartup_Click(object? sender, EventArgs e)
     {
@@ -1602,7 +1681,7 @@ public partial class MainForm : Form
     {
         question ??= $"선택한 {targets.Count}개 항목을 history.jsonl 에서 삭제할까요?";
         var answer = MessageBox.Show(this,
-            $"{question}\n\n(삭제 전 원본은 history.jsonl.bak 으로 백업됩니다.)",
+            question + (AppOptions.BackupOnChange ? "\n\n(삭제 전 원본은 history.jsonl.bak 으로 백업됩니다.)" : ""),
             "삭제 확인", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
         if (answer != DialogResult.Yes) return false;
 

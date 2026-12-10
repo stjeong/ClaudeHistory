@@ -22,6 +22,7 @@ partial class MainForm
         mnuOpen = new ToolStripMenuItem();
         mnuSep1 = new ToolStripSeparator();
         mnuRunAtStartup = new ToolStripMenuItem();
+        mnuBackupOnChange = new ToolStripMenuItem();
         mnuUpdate = new ToolStripMenuItem();
         mnuSep2 = new ToolStripSeparator();
         mnuExit = new ToolStripMenuItem();
@@ -41,6 +42,7 @@ partial class MainForm
         mnuSessionOpenFolder = new ToolStripMenuItem();
         mnuSessionCopyCommand = new ToolStripMenuItem();
         mnuSessionLogs = new ToolStripMenuItem();
+        mnuSessionMergeLogs = new ToolStripMenuItem();
         mnuTabs = new ContextMenuStrip();
         mnuRecent = new ContextMenuStrip();
         mnuRecentMerge = new ToolStripMenuItem();
@@ -107,7 +109,7 @@ partial class MainForm
         //
         // mnuFile
         //
-        mnuFile.DropDownItems.AddRange(new ToolStripItem[] { mnuOpen, mnuSep1, mnuRunAtStartup, mnuSep2, mnuExit });
+        mnuFile.DropDownItems.AddRange(new ToolStripItem[] { mnuOpen, mnuSep1, mnuRunAtStartup, mnuBackupOnChange, mnuSep2, mnuExit });
         mnuFile.Name = "mnuFile";
         mnuFile.DropDownOpening += mnuFile_DropDownOpening;
         //
@@ -116,6 +118,12 @@ partial class MainForm
         mnuRunAtStartup.Name = "mnuRunAtStartup";
         mnuRunAtStartup.Text = "Run at startup";
         mnuRunAtStartup.Click += mnuRunAtStartup_Click;
+        //
+        // mnuBackupOnChange  (체크 가능: 파일을 바꾸기 전에 .bak 백업, 기본값 꺼짐)
+        //
+        mnuBackupOnChange.Name = "mnuBackupOnChange";
+        mnuBackupOnChange.Text = "변경 시 .bak 백업(&B)";
+        mnuBackupOnChange.Click += mnuBackupOnChange_Click;
         //
         // mnuUpdate  (GitHub Releases 에서 최신 버전을 받아 설치)
         //
@@ -256,7 +264,7 @@ partial class MainForm
         //
         // mnuSessions  (세션 목록 우클릭 메뉴)
         //
-        mnuSessions.Items.AddRange(new ToolStripItem[] { mnuSessionOpenFolder, mnuSessionCopyCommand, mnuSessionLogs });
+        mnuSessions.Items.AddRange(new ToolStripItem[] { mnuSessionOpenFolder, mnuSessionCopyCommand, mnuSessionLogs, mnuSessionMergeLogs });
         mnuSessions.Name = "mnuSessions";
         mnuSessions.Opening += mnuSessions_Opening;
         //
@@ -276,6 +284,12 @@ partial class MainForm
         //
         mnuSessionLogs.Name = "mnuSessionLogs";
         mnuSessionLogs.Text = "로그 보기";
+        //
+        // mnuSessionMergeLogs  (project 디렉터리의 모든 로그 파일을 병합, 2개 이상일 때만 사용 가능)
+        //
+        mnuSessionMergeLogs.Name = "mnuSessionMergeLogs";
+        mnuSessionMergeLogs.Text = "로그 병합";
+        mnuSessionMergeLogs.Click += mnuSessionMergeLogs_Click;
         //
         // mnuRecent  (열었던 파일 우클릭 메뉴)
         //
@@ -633,6 +647,7 @@ partial class MainForm
     private ToolStripMenuItem mnuOpen;
     private ToolStripSeparator mnuSep1;
     private ToolStripMenuItem mnuRunAtStartup;
+    private ToolStripMenuItem mnuBackupOnChange;
     private ToolStripMenuItem mnuUpdate;
     private ToolStripSeparator mnuSep2;
     private ToolStripMenuItem mnuExit;
@@ -652,6 +667,7 @@ partial class MainForm
     private ToolStripMenuItem mnuSessionOpenFolder;
     private ToolStripMenuItem mnuSessionCopyCommand;
     private ToolStripMenuItem mnuSessionLogs;
+    private ToolStripMenuItem mnuSessionMergeLogs;
     private ContextMenuStrip mnuTabs;
     private ContextMenuStrip mnuRecent;
     private ToolStripMenuItem mnuRecentMerge;

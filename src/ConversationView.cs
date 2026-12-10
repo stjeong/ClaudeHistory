@@ -290,7 +290,8 @@ public sealed class ConversationView : UserControl
 
         var name = Path.GetFileName(FilePath);
         var answer = MessageBox.Show(FindForm(),
-            $"선택한 {targets.Count}개 항목을 {name} 에서 삭제할까요?\n\n(삭제 전 원본은 {name}.bak 으로 백업됩니다.)",
+            $"선택한 {targets.Count}개 항목을 {name} 에서 삭제할까요?" +
+            (AppOptions.BackupOnChange ? $"\n\n(삭제 전 원본은 {name}.bak 으로 백업됩니다.)" : ""),
             "삭제 확인", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
         if (answer != DialogResult.Yes) return;
 
