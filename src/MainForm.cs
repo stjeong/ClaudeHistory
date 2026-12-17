@@ -1022,6 +1022,26 @@ public partial class MainForm : Form
         }
     }
 
+    /// <summary>우클릭 메뉴 "터미널로 열기": project 디렉터리를 시작 디렉터리로 새 명령 창을 연다.</summary>
+    private void mnuSessionOpenTerminal_Click(object? sender, EventArgs e)
+    {
+        if (SelectedSession() is not { } s) return;
+        if (!Directory.Exists(s.Project))
+        {
+            MessageBox.Show(this, $"project 디렉터리가 없습니다.\n{s.Project}", "터미널로 열기", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        try
+        {
+            System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo("cmd.exe") { WorkingDirectory = s.Project, UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"명령 창을 열지 못했습니다.\n{ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
     /// <summary>우클릭 메뉴 "세션 명령어 복사": "claude --resume &lt;sessionId&gt;" 를 클립보드에 복사한다.</summary>
     private void mnuSessionCopyCommand_Click(object? sender, EventArgs e)
     {

@@ -40,6 +40,7 @@ partial class MainForm
         lstSessions = new ListView();
         mnuSessions = new ContextMenuStrip();
         mnuSessionOpenFolder = new ToolStripMenuItem();
+        mnuSessionOpenTerminal = new ToolStripMenuItem();
         mnuSessionCopyCommand = new ToolStripMenuItem();
         mnuSessionLogs = new ToolStripMenuItem();
         mnuSessionMergeLogs = new ToolStripMenuItem();
@@ -264,7 +265,7 @@ partial class MainForm
         //
         // mnuSessions  (세션 목록 우클릭 메뉴)
         //
-        mnuSessions.Items.AddRange(new ToolStripItem[] { mnuSessionOpenFolder, mnuSessionCopyCommand, mnuSessionLogs, mnuSessionMergeLogs });
+        mnuSessions.Items.AddRange(new ToolStripItem[] { mnuSessionOpenFolder, mnuSessionOpenTerminal, mnuSessionCopyCommand, mnuSessionLogs, mnuSessionMergeLogs });
         mnuSessions.Name = "mnuSessions";
         mnuSessions.Opening += mnuSessions_Opening;
         //
@@ -273,6 +274,12 @@ partial class MainForm
         mnuSessionOpenFolder.Name = "mnuSessionOpenFolder";
         mnuSessionOpenFolder.Text = "디렉터리 열기";
         mnuSessionOpenFolder.Click += mnuSessionOpenFolder_Click;
+        //
+        // mnuSessionOpenTerminal
+        //
+        mnuSessionOpenTerminal.Name = "mnuSessionOpenTerminal";
+        mnuSessionOpenTerminal.Text = "터미널로 열기";
+        mnuSessionOpenTerminal.Click += mnuSessionOpenTerminal_Click;
         //
         // mnuSessionCopyCommand
         //
@@ -665,6 +672,7 @@ partial class MainForm
     private ListView lstSessions;
     private ContextMenuStrip mnuSessions;
     private ToolStripMenuItem mnuSessionOpenFolder;
+    private ToolStripMenuItem mnuSessionOpenTerminal;
     private ToolStripMenuItem mnuSessionCopyCommand;
     private ToolStripMenuItem mnuSessionLogs;
     private ToolStripMenuItem mnuSessionMergeLogs;
