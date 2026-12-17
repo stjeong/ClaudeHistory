@@ -483,7 +483,7 @@ partial class MainForm
         txtSearch.Margin = new Padding(3, 6, 12, 3);
         txtSearch.Name = "txtSearch";
         txtSearch.Size = new Size(260, 23);
-        txtSearch.TextChanged += txtSearch_TextChanged;
+        txtSearch.KeyPress += txtSearch_KeyPress;
         //
         // btnRefresh
         //

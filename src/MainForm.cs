@@ -81,7 +81,7 @@ public partial class MainForm : Form
     {
         if (_loadingSearchColumns) return;
         SaveSearchColumns();
-        if (txtSearch.Text.Trim().Length > 0) Populate();
+        if (_searchText.Length > 0) Populate();
     }
 
     protected override async void OnShown(EventArgs e)
@@ -1171,9 +1171,12 @@ public partial class MainForm : Form
         FitSessionColumns();
     }
 
+    /// <summary>목록에 적용 중인 검색어. 검색 상자에서 Enter 를 눌러야 바뀐다.</summary>
+    private string _searchText = "";
+
     private void Populate()
     {
-        var filter = txtSearch.Text.Trim();
+        var filter = _searchText;
         bool searchTime = chkSearchTime.Checked, searchProject = chkSearchProject.Checked, searchDisplay = chkSearchDisplay.Checked;
         _populating = true;
         listView.BeginUpdate();
@@ -1624,7 +1627,14 @@ public partial class MainForm : Form
         }
     }
 
-    private void txtSearch_TextChanged(object? sender, EventArgs e) => Populate();
+    /// <summary>Enter 를 누르면 검색한다. 한글 조합이 끝난 뒤의 글자를 읽도록 KeyDown 대신 KeyPress 에서 처리한다.</summary>
+    private void txtSearch_KeyPress(object? sender, KeyPressEventArgs e)
+    {
+        if (e.KeyChar != '\r') return;
+        e.Handled = true;   // 경고음 방지
+        _searchText = txtSearch.Text.Trim();
+        Populate();
+    }
 
     private void btnRefresh_Click(object? sender, EventArgs e) => LoadHistory();
 
