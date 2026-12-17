@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace ClaudeHistory;
 
-/// <summary>도움말 > 정보: 프로그램 이름, 버전, 설명, 저장소 링크를 보여주는 대화상자.</summary>
+/// <summary>도움말 > 정보: 프로그램 이름, 버전, 설명, 저장소 링크, 실행 파일 경로를 보여주는 대화상자.</summary>
 public sealed class AboutForm : Form
 {
     private const string ProductName_ = "Claude History";
@@ -16,6 +16,10 @@ public sealed class AboutForm : Form
     private readonly Label _lblRuntime = new() { AutoSize = true };
     private readonly Label _lblDescription = new() { AutoSize = false };
     private readonly LinkLabel _lnkRepo = new() { AutoSize = true };
+    /// <summary>실행 파일 경로. 길어도 창이 넓어지지 않도록 읽기 전용 TextBox 에 링크 모양으로 넣는다.</summary>
+    private readonly TextBox _txtExe = new() { ReadOnly = true, Cursor = Cursors.Hand };
+    private readonly ToolTip _toolTip = new();
+    private readonly string _exePath = Environment.ProcessPath ?? Application.ExecutablePath;
     private readonly Button _btnOk = new() { Text = "확인", DialogResult = DialogResult.OK };
 
     public AboutForm()
@@ -48,9 +52,34 @@ public sealed class AboutForm : Form
             }
         };
 
-        Controls.AddRange(new Control[] { _icon, _lblName, _lblVersion, _lblRuntime, _lblDescription, _lnkRepo, _btnOk });
+        _txtExe.Text = _exePath;
+        _toolTip.SetToolTip(_txtExe, _exePath);
+        _txtExe.MouseClick += (_, e) =>
+        {
+            // 끌어서 일부를 선택했을 때(복사하려는 경우)는 열지 않는다.
+            if (e.Button == MouseButtons.Left && _txtExe.SelectionLength == 0) OpenExeFolder();
+        };
+
+        Controls.AddRange(new Control[] { _icon, _lblName, _lblVersion, _lblRuntime, _lblDescription, _lnkRepo, _txtExe, _btnOk });
         Theme.Apply(this);
+        _txtExe.ForeColor = _lnkRepo.LinkColor;
         ApplyLayout();
+    }
+
+    /// <summary>실행 파일이 있는 디렉터리를 texp 또는 탐색기로 연다.</summary>
+    private void OpenExeFolder()
+    {
+        try
+        {
+            if (FolderOpener.ForFile(_exePath) is { } start)
+                Process.Start(start)?.Dispose();
+            else
+                MessageBox.Show(this, $"디렉터리를 찾을 수 없습니다.\n{Path.GetDirectoryName(_exePath)}", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            MessageBox.Show(this, $"디렉터리를 열지 못했습니다.\n{ex.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     protected override void OnDpiChanged(DpiChangedEventArgs e)
@@ -75,6 +104,10 @@ public sealed class AboutForm : Form
         _lblName.Font = new Font(Font.FontFamily, Font.SizeInPoints * 1.4f, FontStyle.Bold, GraphicsUnit.Point);
         if (!ReferenceEquals(oldTitleFont, Font)) oldTitleFont.Dispose();
 
+        var oldLinkFont = _txtExe.Font;
+        _txtExe.Font = new Font(Font, FontStyle.Underline);
+        if (!ReferenceEquals(oldLinkFont, Font)) oldLinkFont.Dispose();
+
         int x = pad + iconSize + LogicalToDeviceUnits(14);
         int y = pad;
         _lblName.Location = new Point(x, y);
@@ -88,7 +121,9 @@ public sealed class AboutForm : Form
         _lblDescription.SetBounds(x, y, textWidth, descSize.Height);
         y = _lblDescription.Bottom + LogicalToDeviceUnits(10);
         _lnkRepo.Location = new Point(x, y);
-        y = _lnkRepo.Bottom + pad;
+        y = _lnkRepo.Bottom + gap;
+        _txtExe.SetBounds(x, y, textWidth, _txtExe.PreferredHeight);
+        y = _txtExe.Bottom + pad;
 
         var btnText = TextRenderer.MeasureText(_btnOk.Text, Font);
         int btnWidth = Math.Max(btnText.Width + LogicalToDeviceUnits(24), LogicalToDeviceUnits(80));
@@ -115,7 +150,9 @@ public sealed class AboutForm : Form
         if (disposing)
         {
             _icon.Image?.Dispose();
+            _toolTip.Dispose();
             _lblName.Font.Dispose();
+            _txtExe.Font.Dispose();
         }
         base.Dispose(disposing);
     }
