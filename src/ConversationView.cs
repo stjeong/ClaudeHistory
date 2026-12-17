@@ -11,7 +11,7 @@ public sealed class ConversationView : UserControl
     private readonly Button _btnRefresh = new();
     private readonly Button _btnExportQuestions = new();
     private readonly SplitContainer _split = new();
-    private readonly ListView _listView = new();
+    private readonly ListView _listView = new GridListView();
     private readonly ColumnHeader _colTime = new() { Text = "시간", Width = 150 };
     private readonly ColumnHeader _colTokens = new() { Text = "출력 토큰", Width = 90, TextAlign = HorizontalAlignment.Right };
 

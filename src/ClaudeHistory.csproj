@@ -7,9 +7,11 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <!-- 다크 테마(Application.SetColorMode)는 .NET 9 에서 아직 실험적 API 로 표시돼 있다 -->
+    <NoWarn>$(NoWarn);WFO5001</NoWarn>
     <AssemblyName>ClaudeHistory</AssemblyName>
     <RootNamespace>ClaudeHistory</RootNamespace>
-    <Version>1.0.23</Version>
+    <Version>1.0.24</Version>
     <!-- 실행 파일 아이콘 (탐색기, 작업 표시줄 고정) -->
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>

@@ -26,6 +26,8 @@ partial class MainForm
         mnuUpdate = new ToolStripMenuItem();
         mnuSep2 = new ToolStripSeparator();
         mnuExit = new ToolStripMenuItem();
+        mnuView = new ToolStripMenuItem();
+        mnuDarkTheme = new ToolStripMenuItem();
         mnuHelp = new ToolStripMenuItem();
         mnuHelpSep1 = new ToolStripSeparator();
         mnuAbout = new ToolStripMenuItem();
@@ -59,7 +61,7 @@ partial class MainForm
         lstRecent = new ListView();
         colRecentName = new ColumnHeader();
         colRecentFolder = new ColumnHeader();
-        tabControl = new TabControl();
+        tabControl = new ThemedTabControl();
         tabAll = new TabPage();
         topPanel = new FlowLayoutPanel();
         lblSearch = new Label();
@@ -75,7 +77,7 @@ partial class MainForm
         chkSearchDisplay = new CheckBox();
         btnDeleteCommands = new Button();
         splitContainer = new SplitContainer();
-        listView = new ListView();
+        listView = new GridListView();
         colTime = new ColumnHeader();
         colProject = new ColumnHeader();
         colDisplay = new ColumnHeader();
@@ -106,7 +108,7 @@ partial class MainForm
         //
         // menuStrip
         //
-        menuStrip.Items.AddRange(new ToolStripItem[] { mnuFile, mnuHelp });
+        menuStrip.Items.AddRange(new ToolStripItem[] { mnuFile, mnuView, mnuHelp });
         menuStrip.Name = "menuStrip";
         //
         // mnuFile
@@ -137,6 +139,19 @@ partial class MainForm
         //
         mnuSep2.Name = "mnuSep2";
         mnuFile.Text = "파일(&F)";
+        //
+        // mnuView
+        //
+        mnuView.DropDownItems.AddRange(new ToolStripItem[] { mnuDarkTheme });
+        mnuView.Name = "mnuView";
+        mnuView.Text = "보기(&V)";
+        mnuView.DropDownOpening += mnuView_DropDownOpening;
+        //
+        // mnuDarkTheme  (체크 가능, 기본값 꺼짐)
+        //
+        mnuDarkTheme.Name = "mnuDarkTheme";
+        mnuDarkTheme.Text = "다크 테마(&D)";
+        mnuDarkTheme.Click += mnuDarkTheme_Click;
         //
         // mnuHelp
         //
@@ -665,6 +680,8 @@ partial class MainForm
     private ToolStripMenuItem mnuUpdate;
     private ToolStripSeparator mnuSep2;
     private ToolStripMenuItem mnuExit;
+    private ToolStripMenuItem mnuView;
+    private ToolStripMenuItem mnuDarkTheme;
     private ToolStripMenuItem mnuHelp;
     private ToolStripSeparator mnuHelpSep1;
     private ToolStripMenuItem mnuAbout;

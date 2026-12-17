@@ -10,7 +10,21 @@ internal static class AppOptions
 
     private const string BackupKey = "backup-on-change";
 
+    private const string DarkThemeKey = "dark-theme";
+
     private static bool? _backupOnChange;
+    private static bool? _darkTheme;
+
+    /// <summary>다크 테마로 표시할지. 기본값 false.</summary>
+    public static bool DarkTheme
+    {
+        get => _darkTheme ??= Read(DarkThemeKey) is "1" or "true";
+        set
+        {
+            _darkTheme = value;
+            Write(DarkThemeKey, value ? "1" : "0");
+        }
+    }
 
     /// <summary>
     /// 파일에서 항목을 삭제하는 등 파일을 바꾸기 전에 원본을 "[파일].bak" 으로 복사해 둘지. 기본값 false.

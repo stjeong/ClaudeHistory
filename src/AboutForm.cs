@@ -49,6 +49,7 @@ public sealed class AboutForm : Form
         };
 
         Controls.AddRange(new Control[] { _icon, _lblName, _lblVersion, _lblRuntime, _lblDescription, _lnkRepo, _btnOk });
+        Theme.Apply(this);
         ApplyLayout();
     }
 
