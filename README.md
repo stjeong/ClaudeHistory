@@ -97,7 +97,9 @@
 - `F5`: 보고 있는 탭을 다시 읽습니다.
 - **TinyExplorer 연동**: "시작" 메뉴에 `TinyExplorer` 바로 가기가 있고 PATH에서 `texp`를 찾을 수 있으면, 디렉터리를 여는 모든 동작이 탐색기 대신 `texp [경로]`를 실행합니다(예: `texp c:\temp`).
 - **DeskInfo 연동**: "시작" 메뉴에 `DeskInfo` 바로 가기가 있으면, 실행할 때 `DeskInfo.exe --add-program ClaudeHistory [프로세스 ID]`를, 끝날 때 `DeskInfo.exe --del-program [프로세스 ID]`를 실행합니다.
-- **보기 > 다크 테마** 메뉴: 어두운 테마로 바꿉니다. 다시 시작하지 않아도 바로 적용되고, 설정은 다음 실행 때도 유지됩니다. 기본값은 꺼짐입니다. 메시지 상자와 파일 선택 창은 Windows가 그리므로 밝게 보일 수 있습니다.
+- **보기 > 테마** 메뉴: `Light`, `Dark`, `기본` 중 하나를 고릅니다. 다시 시작하지 않아도 바로 적용되고, 고른 값은 다음 실행 때도 유지됩니다. 기본값은 `기본`입니다. 메시지 상자와 파일 선택 창은 Windows가 그리므로 밝게 보일 수 있습니다.
+  - `기본`: DeskInfo의 "다크 테마" 설정을 따릅니다. 시작할 때 `sysnet.DeskInfo.GetCurrentTheme` 메시지(wParam: 이 창의 핸들)를 모든 최상위 창에 보내 묻고, DeskInfo가 보내는 `sysnet.DeskInfo.SetCurrentTheme`(wParam 1: 다크, 0: 밝은 테마)을 받으면 그에 맞춰 바꿉니다. DeskInfo에서 설정을 바꿀 때도 바로 따라갑니다. DeskInfo가 실행 중이 아니면 마지막으로 받은 값을 씁니다(처음에는 밝은 테마).
+  - 대화 상자가 떠 있는 동안 받은 변경은 대화 상자를 닫은 뒤 적용합니다.
 - **도움말 > 정보** 메뉴: 프로그램 이름, 버전, .NET 런타임, GitHub 저장소 링크, 실행 파일 경로를 보여 줍니다. 실행 파일 경로를 누르면 그 디렉터리를 엽니다(TinyExplorer가 있으면 `texp`, 없으면 탐색기).
 - **도움말 > 최신 버전 업데이트** 메뉴: GitHub Releases에서 최신 버전을 확인하고, 동의하면 내려받아 설치합니다.
   - zip으로 설치한 경우: 프로그램이 종료된 뒤 실행 폴더의 파일을 새 버전으로 바꾸고 다시 실행합니다. 실행 폴더에 쓸 수 없으면(Program Files 등) 릴리스 페이지를 열어 줍니다.
@@ -164,7 +166,8 @@ src/
   HistoryEntry.cs         history.jsonl 읽기와 삭제
   ConversationEntry.cs    .claude.conv.*.txt 읽기, 삭제, 병합
   RecentFiles.cs          열었던 파일 목록 저장
-  AppOptions.cs           옵션 저장 (변경 시 .bak 백업, 다크 테마)
+  AppOptions.cs           옵션 저장 (변경 시 .bak 백업, 테마)
+  MainForm.Theme.cs       보기 > 테마 메뉴, DeskInfo 테마 메시지 처리
   Theme.cs                다크 테마 적용과 보완
   Updater.cs              GitHub Releases 확인, 내려받기, 설치
   UpdateForm.cs           업데이트 진행 창

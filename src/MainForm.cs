@@ -148,6 +148,7 @@ public partial class MainForm : Form
     /// </summary>
     protected override void WndProc(ref Message m)
     {
+        if (HandleThemeMessage(ref m)) return;
         base.WndProc(ref m);
         if (m.Msg == WM_GETMINMAXINFO)
         {
@@ -1319,34 +1320,6 @@ public partial class MainForm : Form
     {
         mnuRunAtStartup.Checked = IsRunAtStartupEnabled();
         mnuBackupOnChange.Checked = AppOptions.BackupOnChange;
-    }
-
-    private void mnuView_DropDownOpening(object? sender, EventArgs e) =>
-        mnuDarkTheme.Checked = AppOptions.DarkTheme;
-
-    /// <summary>"다크 테마" 옵션을 바꾸고 바로 적용한다. 설정은 다음 실행 때도 유지된다.</summary>
-    private void mnuDarkTheme_Click(object? sender, EventArgs e)
-    {
-        AppOptions.DarkTheme = !AppOptions.DarkTheme;
-        mnuDarkTheme.Checked = AppOptions.DarkTheme;
-        BeginInvoke(ApplyTheme);   // 메뉴가 닫힌 뒤에 창을 다시 만든다
-    }
-
-    /// <summary>설정에 맞춰 창의 테마를 바꾼다.</summary>
-    private void ApplyTheme()
-    {
-        // 목록이 항목을 다시 넣는 동안 항목마다 오는 체크/선택 이벤트는 무시한다 (항목이 많으면 매우 느려진다).
-        _populating = _populatingRecent = true;
-        try
-        {
-            Theme.Switch(this, AppOptions.DarkTheme);
-        }
-        finally
-        {
-            _populating = _populatingRecent = false;
-        }
-        UpdateRecentButtons();
-        UpdateSessionSortArrows();   // 머리글의 정렬 화살표는 핸들을 다시 만들면 사라진다
     }
 
     /// <summary>"변경 시 .bak 백업" 옵션: 파일에서 항목을 삭제하기 전에 원본을 "[파일].bak" 으로 남길지 (기본값 꺼짐).</summary>

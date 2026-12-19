@@ -27,7 +27,10 @@ partial class MainForm
         mnuSep2 = new ToolStripSeparator();
         mnuExit = new ToolStripMenuItem();
         mnuView = new ToolStripMenuItem();
-        mnuDarkTheme = new ToolStripMenuItem();
+        mnuTheme = new ToolStripMenuItem();
+        mnuThemeLight = new ToolStripMenuItem();
+        mnuThemeDark = new ToolStripMenuItem();
+        mnuThemeDefault = new ToolStripMenuItem();
         mnuHelp = new ToolStripMenuItem();
         mnuHelpSep1 = new ToolStripSeparator();
         mnuAbout = new ToolStripMenuItem();
@@ -142,16 +145,26 @@ partial class MainForm
         //
         // mnuView
         //
-        mnuView.DropDownItems.AddRange(new ToolStripItem[] { mnuDarkTheme });
+        mnuView.DropDownItems.AddRange(new ToolStripItem[] { mnuTheme });
         mnuView.Name = "mnuView";
         mnuView.Text = "보기(&V)";
         mnuView.DropDownOpening += mnuView_DropDownOpening;
         //
-        // mnuDarkTheme  (체크 가능, 기본값 꺼짐)
+        // mnuTheme  (Light / Dark / 기본 중 하나만 체크, 기본값 "기본")
         //
-        mnuDarkTheme.Name = "mnuDarkTheme";
-        mnuDarkTheme.Text = "다크 테마(&D)";
-        mnuDarkTheme.Click += mnuDarkTheme_Click;
+        mnuTheme.DropDownItems.AddRange(new ToolStripItem[] { mnuThemeLight, mnuThemeDark, mnuThemeDefault });
+        mnuTheme.Name = "mnuTheme";
+        mnuTheme.Text = "테마(&T)";
+        mnuThemeLight.Name = "mnuThemeLight";
+        mnuThemeLight.Text = "&Light";
+        mnuThemeLight.Click += mnuThemeItem_Click;
+        mnuThemeDark.Name = "mnuThemeDark";
+        mnuThemeDark.Text = "&Dark";
+        mnuThemeDark.Click += mnuThemeItem_Click;
+        mnuThemeDefault.Name = "mnuThemeDefault";
+        mnuThemeDefault.Text = "기본(&B)";
+        mnuThemeDefault.ToolTipText = "DeskInfo 의 \"다크 테마\" 설정을 따릅니다.";
+        mnuThemeDefault.Click += mnuThemeItem_Click;
         //
         // mnuHelp
         //
@@ -681,7 +694,10 @@ partial class MainForm
     private ToolStripSeparator mnuSep2;
     private ToolStripMenuItem mnuExit;
     private ToolStripMenuItem mnuView;
-    private ToolStripMenuItem mnuDarkTheme;
+    private ToolStripMenuItem mnuTheme;
+    private ToolStripMenuItem mnuThemeLight;
+    private ToolStripMenuItem mnuThemeDark;
+    private ToolStripMenuItem mnuThemeDefault;
     private ToolStripMenuItem mnuHelp;
     private ToolStripSeparator mnuHelpSep1;
     private ToolStripMenuItem mnuAbout;

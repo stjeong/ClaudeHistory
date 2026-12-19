@@ -10,21 +10,56 @@ internal static class AppOptions
 
     private const string BackupKey = "backup-on-change";
 
-    private const string DarkThemeKey = "dark-theme";
+    private const string ThemeKey = "theme";
+    private const string OldDarkThemeKey = "dark-theme";   // 1.0.28 까지의 "다크 테마" 체크 옵션
+    private const string DeskInfoDarkKey = "deskinfo-dark";
 
     private static bool? _backupOnChange;
-    private static bool? _darkTheme;
+    private static ThemeMode? _theme;
+    private static bool? _deskInfoDark;
 
-    /// <summary>다크 테마로 표시할지. 기본값 false.</summary>
-    public static bool DarkTheme
+    /// <summary>
+    /// "보기 > 테마" 선택. 기본값 Default (DeskInfo 의 설정을 따른다).
+    /// 예전 "다크 테마" 옵션을 켜 두었으면 Dark 로 시작한다.
+    /// </summary>
+    public static ThemeMode Theme
     {
-        get => _darkTheme ??= Read(DarkThemeKey) is "1" or "true";
+        get => _theme ??= Read(ThemeKey)?.ToLowerInvariant() switch
+        {
+            "light" => ThemeMode.Light,
+            "dark" => ThemeMode.Dark,
+            "default" => ThemeMode.Default,
+            _ => Read(OldDarkThemeKey) is "1" or "true" ? ThemeMode.Dark : ThemeMode.Default,
+        };
         set
         {
-            _darkTheme = value;
-            Write(DarkThemeKey, value ? "1" : "0");
+            _theme = value;
+            Write(ThemeKey, value.ToString().ToLowerInvariant());
         }
     }
+
+    /// <summary>
+    /// DeskInfo 가 마지막으로 알려 준 테마가 다크인지. "기본" 테마일 때 DeskInfo 의 답을 받기 전까지
+    /// 이 값으로 시작해, 시작하자마자 테마가 바뀌며 깜박이는 일을 줄인다.
+    /// </summary>
+    public static bool DeskInfoDark
+    {
+        get => _deskInfoDark ??= Read(DeskInfoDarkKey) is "1" or "true";
+        set
+        {
+            if (_deskInfoDark == value) return;
+            _deskInfoDark = value;
+            Write(DeskInfoDarkKey, value ? "1" : "0");
+        }
+    }
+
+    /// <summary>지금 설정으로 다크 테마를 쓸지.</summary>
+    public static bool UseDarkTheme => Theme switch
+    {
+        ThemeMode.Dark => true,
+        ThemeMode.Light => false,
+        _ => DeskInfoDark,
+    };
 
     /// <summary>
     /// 파일에서 항목을 삭제하는 등 파일을 바꾸기 전에 원본을 "[파일].bak" 으로 복사해 둘지. 기본값 false.
@@ -80,4 +115,13 @@ internal static class AppOptions
             // 저장하지 못해도 이번 실행 동안은 바뀐 값을 쓴다.
         }
     }
+}
+
+/// <summary>"보기 > 테마" 선택지.</summary>
+internal enum ThemeMode
+{
+    /// <summary>DeskInfo 의 "다크 테마" 설정을 따른다.</summary>
+    Default,
+    Light,
+    Dark,
 }

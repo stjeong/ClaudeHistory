@@ -28,7 +28,7 @@ internal static class Program
         }
 
         ApplicationConfiguration.Initialize();
-        Application.SetColorMode(AppOptions.DarkTheme ? SystemColorMode.Dark : SystemColorMode.Classic);
+        Application.SetColorMode(AppOptions.UseDarkTheme ? SystemColorMode.Dark : SystemColorMode.Classic);
         DeskInfoLink.Register();
         try
         {
