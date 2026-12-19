@@ -29,7 +29,15 @@ internal static class Program
 
         ApplicationConfiguration.Initialize();
         Application.SetColorMode(AppOptions.DarkTheme ? SystemColorMode.Dark : SystemColorMode.Classic);
-        Application.Run(new MainForm());
+        DeskInfoLink.Register();
+        try
+        {
+            Application.Run(new MainForm());
+        }
+        finally
+        {
+            DeskInfoLink.Unregister();
+        }
         GC.KeepAlive(mutex);
         return 0;
     }
