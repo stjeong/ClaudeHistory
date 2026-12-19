@@ -29,7 +29,6 @@ internal static class Program
 
         ApplicationConfiguration.Initialize();
         Application.SetColorMode(AppOptions.UseDarkTheme ? SystemColorMode.Dark : SystemColorMode.Classic);
-        DeskInfoLink.Register();
         try
         {
             Application.Run(new MainForm());

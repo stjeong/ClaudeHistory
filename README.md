@@ -96,7 +96,7 @@
 
 - `F5`: 보고 있는 탭을 다시 읽습니다.
 - **TinyExplorer 연동**: "시작" 메뉴에 `TinyExplorer` 바로 가기가 있고 PATH에서 `texp`를 찾을 수 있으면, 디렉터리를 여는 모든 동작이 탐색기 대신 `texp [경로]`를 실행합니다(예: `texp c:\temp`).
-- **DeskInfo 연동**: "시작" 메뉴에 `DeskInfo` 바로 가기가 있으면, 실행할 때 `DeskInfo.exe --add-program ClaudeHistory [프로세스 ID]`를, 끝날 때 `DeskInfo.exe --del-program [프로세스 ID]`를 실행합니다.
+- **DeskInfo 연동**: DeskInfo가 실행 중이면 이 프로그램을 DeskInfo의 "Programs" 목록에 올리고, 끝날 때 지웁니다. DeskInfo가 테마를 알려 줄 때(`sysnet.DeskInfo.SetCurrentTheme`) lParam으로 넘어오는 DeskInfo 창 핸들에 `WM_COPYDATA`를 보냅니다. 등록은 `CMD_ADD_PROGRAM`(dwData 1, `{ "name": "ClaudeHistory", "pid": [프로세스 ID] }`), 해제는 `CMD_DEL_PROGRAM`(dwData 2, `{ "pid": [프로세스 ID] }`)입니다. DeskInfo를 다시 시작해 창이 바뀌면 다시 등록합니다.
 - **보기 > 테마** 메뉴: `Light`, `Dark`, `기본` 중 하나를 고릅니다. 다시 시작하지 않아도 바로 적용되고, 고른 값은 다음 실행 때도 유지됩니다. 기본값은 `기본`입니다. 메시지 상자와 파일 선택 창은 Windows가 그리므로 밝게 보일 수 있습니다.
   - `기본`: DeskInfo의 "다크 테마" 설정을 따릅니다. 시작할 때 `sysnet.DeskInfo.GetCurrentTheme` 메시지(wParam: 이 창의 핸들)를 모든 최상위 창에 보내 묻고, DeskInfo가 보내는 `sysnet.DeskInfo.SetCurrentTheme`(wParam 1: 다크, 0: 밝은 테마)을 받으면 그에 맞춰 바꿉니다. DeskInfo에서 설정을 바꿀 때도 바로 따라갑니다. DeskInfo가 실행 중이 아니면 마지막으로 받은 값을 씁니다(처음에는 밝은 테마).
   - 대화 상자가 떠 있는 동안 받은 변경은 대화 상자를 닫은 뒤 적용합니다.
@@ -173,7 +173,7 @@ src/
   UpdateForm.cs           업데이트 진행 창
   AboutForm.cs            정보 대화상자
   FolderOpener.cs         디렉터리 열기 (탐색기 또는 TinyExplorer)
-  DeskInfoLink.cs         실행 중임을 DeskInfo 에 알림
+  DeskInfoLink.cs         실행 중임을 DeskInfo 에 알림 (WM_COPYDATA)
 build/Build-Release.ps1   zip, msix 생성 스크립트
 packaging/                msix 매니페스트 템플릿
 ```

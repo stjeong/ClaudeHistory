@@ -8,6 +8,7 @@ namespace ClaudeHistory;
 /// <item>처음 창을 만들 때 DeskInfo 가 등록한 "sysnet.DeskInfo.GetCurrentTheme" 메시지를 wParam 에 이 창의 핸들을 넣어
 /// 모든 최상위 창에 보낸다. DeskInfo 는 이 핸들로 "sysnet.DeskInfo.SetCurrentTheme" (wParam 1: 다크, 0: 밝은 테마) 을 보내 답한다.</item>
 /// <item>DeskInfo 는 설정이 바뀔 때마다 "sysnet.DeskInfo.SetCurrentTheme" 을 모든 최상위 창에 보낸다.</item>
+/// <item>"SetCurrentTheme" 의 lParam 은 DeskInfo 창의 핸들이다. DeskInfoLink 에 넘겨 WM_COPYDATA 를 보낼 곳으로 쓴다.</item>
 /// <item>받은 값은 "기본" 테마일 때만 적용하고, "Light" / "Dark" 를 고른 동안에는 기억만 해 둔다.</item>
 /// </list>
 /// </summary>
@@ -34,6 +35,9 @@ public partial class MainForm
     {
         if (WM_USER_SET_CURRENT_THEME == 0 || (uint)m.Msg != WM_USER_SET_CURRENT_THEME) return false;
         AppOptions.DeskInfoDark = m.WParam != IntPtr.Zero;
+        // 받은 메시지를 처리하는 중에 DeskInfo 로 SendMessage 하지 않도록 나중에 등록한다.
+        var deskInfo = m.LParam;
+        BeginInvoke(() => DeskInfoLink.OnDeskInfoWindow(deskInfo, Handle));
         if (AppOptions.Theme == ThemeMode.Default) RequestApplyTheme();
         m.Result = 1;
         return true;
